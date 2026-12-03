@@ -5,8 +5,8 @@ import { createHash, randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { renderCase } from "./render.js"
 import { CASE_STATUS, PLUGIN_ID, UNKNOWN_TRUTH_TYPE } from "./constants.js"
-import { DEFAULTS } from "./config.js"
 import { CASE_ID } from "./grammar.js"
+import { DEFAULTS } from "./config.js"
 
 export const STATE_VERSION = 1
 // Cross-instance lock files live in the OS temp dir, one directory per plugin id.
@@ -18,6 +18,7 @@ const LOCK_OWNER_BYTES = 8
 // A holder renews halfway through its lease, so even a slow tick lands before the lease runs out.
 const renewalEveryMs = (leaseMs) => Math.floor(leaseMs / 2)
 // Random suffix length of a case id (case-YYYYMMDD-xxxxx): short because people cite ids by hand.
+// The id shape is defined once in grammar.js (CASE_ID); newId builds to match it.
 const ID_RANDOM_LENGTH = 5
 
 export function initialState() {

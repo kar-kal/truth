@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { REVIEWER_IDS } from "../src/roles.js"
 import { makeHarness, openCase } from "./helpers/harness.js"
 
+import { CASE_ID } from "../src/grammar.js"
 test("reviewers inherit the platform step budget unless one is configured", async (t) => {
   const plain = await makeHarness(t)
   assert.deepEqual(Object.keys(plain.agents).sort(), ["truth-advocate", "truth-skeptic"])
@@ -70,4 +71,9 @@ test("the case file path is built in one place and follows casesDir", async (t) 
   assert.match(await readFile(join(custom, `${caseId}.md`), "utf8"), new RegExp(`^# ${caseId}$`, "m"))
   await h.run(`verify ${caseId}`)
   assert.match(h.prompts.at(-1), new RegExp(`^CASE FILE: ${join(custom, `${caseId}.md`)}$`, "m"))
+})
+test("a generated id matches the grammar's case-id pattern", async (t) => {
+  const h = await makeHarness(t)
+  const id = h.deps.newId({ cases: {} })
+  assert.match(id, CASE_ID)
 })

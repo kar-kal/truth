@@ -6,6 +6,8 @@ import { STATE_VERSION } from "./state.js"
 import { CASE_STATUS, UNKNOWN_TRUTH_TYPE } from "./constants.js"
 import { SUMMARY, USAGE, parseCommand } from "./grammar.js"
 import { REVIEWER_IDS } from "./roles.js"
+const unknownCase = (caseId) => `Unknown case: ${caseId}`
+
 
 export async function registerCommand(ctx, deps, config) {
   const { load, withLock, writeCase, newId, findCase, key } = deps
@@ -44,11 +46,11 @@ export async function registerCommand(ctx, deps, config) {
 
         if (parsed.kind === "case-id") {
           const known = findCase(state, parsed.caseId)
-          return say(known ? `Case ${parsed.caseId} exists. Use /case verify ${parsed.caseId}` : `Unknown case: ${parsed.caseId}`)
+          return say(known ? `Case ${parsed.caseId} exists. Use /case verify ${parsed.caseId}` : unknownCase(parsed.caseId))
         }
 
         if (parsed.kind === "verify") {
-          if (!findCase(state, parsed.caseId)) return say(`Unknown case: ${parsed.caseId}`)
+          if (!findCase(state, parsed.caseId)) return say(unknownCase(parsed.caseId))
           const caseFile = deps.caseFile(parsed.caseId)
           const prompt = [
             `REVERIFY CASE ${parsed.caseId}`,
@@ -65,7 +67,7 @@ export async function registerCommand(ctx, deps, config) {
         }
 
         if (parsed.kind === "act") {
-          if (!findCase(state, parsed.caseId)) return say(`Unknown case: ${parsed.caseId}`)
+          if (!findCase(state, parsed.caseId)) return say(unknownCase(parsed.caseId))
           const { caseId, action } = parsed
           const token = randomBytes(config.approvalBytes).toString("hex")
           await withLock(async () => {

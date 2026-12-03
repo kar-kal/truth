@@ -18,6 +18,8 @@ const reviewerWriteRejected = (agent) => ({
   content: `Rejected: ${agent} is a reviewer and may only record truth_peer_review.`,
 })
 
+const unknownCase = (caseId) => ({ content: `Unknown case: ${caseId}` })
+
 export async function registerTools(ctx, deps) {
   const { load, withLock, writeCase, findCase } = deps
 
@@ -44,7 +46,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.evidence.push({ ...input, at: new Date().toISOString() })
         await deps.save(state)
         const warning = await writeCase(record.id, record)
@@ -70,7 +72,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.truthType = input.truthType
         record.classification = input.rationale
         await deps.save(state)
@@ -101,7 +103,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.scientific = { ...input, at: new Date().toISOString() }
         await deps.save(state)
         const warning = await writeCase(record.id, record)
@@ -129,7 +131,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.replications.push({ ...input, at: new Date().toISOString() })
         await deps.save(state)
         const warning = await writeCase(record.id, record)
@@ -158,7 +160,7 @@ export async function registerTools(ctx, deps) {
         }
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.peerReviews.push({ reviewer, verdict: input.verdict, note: input.note, independent: true, at: new Date().toISOString() })
         await deps.save(state)
         const warning = await writeCase(record.id, record)
@@ -186,7 +188,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         const guard = consentGuard(record, input)
         if (!guard.ok) return { content: guard.message }
         consumePending(record, guard.pending)
@@ -217,7 +219,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
 
         const { status, downgradedFrom, missing, confidence, warning } = verdictGate(record, input)
 
@@ -253,7 +255,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         record.falsifications.push({ ...input, at: new Date().toISOString() })
         if (!state.badges.includes(BADGES.FALSIFIER)) state.badges.push(BADGES.FALSIFIER)
         await deps.save(state)
@@ -279,7 +281,7 @@ export async function registerTools(ctx, deps) {
         if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
-        if (!record) return { content: `Unknown case: ${input.caseId}` }
+        if (!record) return unknownCase(input.caseId)
         if (!record.verdict) return { content: `Cannot calibrate ${record.id}: no verdict yet.` }
         record.calibration = input.decision
         record.status = CASE_STATUS.VERIFIED
