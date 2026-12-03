@@ -29,11 +29,11 @@ export const DEFAULTS = Object.freeze({
 // Bounds. Each has a reason; do not change a bound without changing its reason.
 const BOUNDS = Object.freeze({
   reviewerSteps: [MIN_REVIEWER_STEPS, 1000], // the ceiling only catches typos such as 300 for 30
-  "lock.leaseMs": [100, 3_600_000], // below 100 ms a lease can lapse between two polls on a loaded machine
-  "lock.waitMs": [1, 3_600_000], // 1 ms is a deliberate fail-fast: try once, then give up
-  "lock.pollMs": [5, 1000], // below 5 ms the lock file is re-read faster than most filesystems update it
-  ledgerLimit: [1, 1000],
-  approvalBytes: [16, 256], // 16 bytes = 128 bits, the floor for a token nobody can guess
+  "lock.leaseMs": [100, 3_600_000], // below 100 ms a lease can lapse between two polls on a loaded machine; no write of this engine takes an hour
+  "lock.waitMs": [1, 3_600_000], // 1 ms is a deliberate fail-fast: try once, then give up; past an hour a stuck lock is a fault to inspect, not to wait out
+  "lock.pollMs": [5, 1000], // below 5 ms the lock file is re-read faster than most filesystems update it; a second between polls is the slowest useful
+  ledgerLimit: [1, 1000], // 0 would print nothing; nobody reads more than a thousand ledger lines at once
+  approvalBytes: [16, 256], // 16 bytes = 128 bits, the floor for a token nobody can guess; past 256 bytes it only gets harder to copy by hand
 })
 
 export class ConfigError extends Error {

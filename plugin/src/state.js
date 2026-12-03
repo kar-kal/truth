@@ -6,10 +6,17 @@ import { existsSync } from "node:fs"
 import { renderCase } from "./render.js"
 import { CASE_STATUS, PLUGIN_ID, UNKNOWN_TRUTH_TYPE } from "./constants.js"
 import { DEFAULTS } from "./config.js"
+import { CASE_ID } from "./grammar.js"
 
 export const STATE_VERSION = 1
 // Cross-instance lock files live in the OS temp dir, one directory per plugin id.
 const LOCK_DIR = join(tmpdir(), `${PLUGIN_ID}-locks`)
+// Where the advisory lock of a storage key lives. One definition; the tests read it too.
+export const lockPathFor = (key) => join(LOCK_DIR, `${createHash("sha256").update(key).digest("hex")}.lock`)
+// Random bytes in a lock holder's id: enough that two holders never share one.
+const LOCK_OWNER_BYTES = 8
+// A holder renews halfway through its lease, so even a slow tick lands before the lease runs out.
+const renewalEveryMs = (leaseMs) => Math.floor(leaseMs / 2)
 // Random suffix length of a case id (case-YYYYMMDD-xxxxx): short because people cite ids by hand.
 const ID_RANDOM_LENGTH = 5
 
@@ -51,11 +58,11 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
   let queue = Promise.resolve()
   const load = async () => migrate(await ctx.storage.get(key))
   const save = async (state) => ctx.storage.set(key, { ...state, schemaVersion: STATE_VERSION })
-  const lockPath = join(LOCK_DIR, `${createHash("sha256").update(key).digest("hex")}.lock`)
+  const lockPath = lockPathFor(key)
 
   // Cross-instance advisory lock: atomic exclusive create, lease expiry, owner-checked release.
   const acquireAdvisory = async () => {
-    const owner = `${process.pid}-${randomBytes(8).toString("hex")}`
+    const owner = `${process.pid}-${randomBytes(LOCK_OWNER_BYTES).toString("hex")}`
     const unavailable = { owner, path: lockPath, acquired: false }
     try {
       await mkdir(LOCK_DIR, { recursive: true })
@@ -114,7 +121,7 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
       } catch {
         // best effort: the lease expires naturally if renewal fails
       }
-    }, Math.floor(leaseMs / 2))
+    }, renewalEveryMs(leaseMs))
     timer.unref?.()
     return timer
   }
@@ -166,7 +173,9 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
     return id
   }
 
-  const findCase = (state, caseId) => state.cases[caseId]
+  // Only a well-formed id that names the ledger's own record is a case: "constructor" is not one.
+  const findCase = (state, caseId) =>
+    typeof caseId === "string" && CASE_ID.test(caseId) && Object.hasOwn(state.cases, caseId) ? state.cases[caseId] : undefined
 
   return { key, load, save, withLock, writeCase, caseFile, newId, findCase }
 }

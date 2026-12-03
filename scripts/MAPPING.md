@@ -2,7 +2,7 @@
 
 `scripts/verify.sh` 原先靠 43 条"源码里是否出现某个字符串"的断言来保证质量。字符串在，不等于行为对：2026-12-04 有一次改动把 `/case ledger` 弄成了运行时崩溃，而那 43 条断言和 `node --check` 全部通过。因此它们被**行为测试**取代，`verify.sh` 现在只做语法检查和跑测试。
 
-下表逐条列出每条旧断言想保证的事，以及现在由哪个测试保证。原有 `plugin/test/unit.test.js` 的 11 项测试一字未改。
+“43 条”指旧脚本里 35 条 `allsrc` 与 8 条 `grep -q` 断言行。下表按意图合并为 38 行，逐条列出每条旧断言想保证的事，以及现在由哪个测试保证；其中 2 行标明未替代。原有 `plugin/test/unit.test.js` 的 11 项测试一字未改。
 
 | 旧断言（`verify.sh`） | 它想保证的事 | 现在由谁保证 |
 | --- | --- | --- |
@@ -39,7 +39,7 @@
 | 源码含 `Consent rejected: action must be non-empty.` | 空行动被拒 | 同上 |
 | 源码含 `do {` | 案件号查重 | `lock.test.js`：a new id never collides with a case in the ledger or a file already on disk |
 | 源码含 `Rule files unavailable` | 规则书缺失时有回退 | `rules.test.js`：without the rulebook the directive and the playbook index are still delivered |
-| 源码含 `rename(temp, target)` | 案卷原子写 | `lock.test.js`：case files are written whole, with no temporary file left behind |
+| 源码含 `rename(temp, target)` | 案卷写入不留半成品 | `lock.test.js`：case files are written whole, with no temporary file left behind。测试保证的是结果（内容完整、没有残留的临时文件）；原子性来自“先写临时文件再改名”的实现本身，测试无法直接观察 |
 | 源码含 `eventsKey` | 事件不写进账本 | `setup.test.js`：event bookkeeping lives under its own storage key… |
 | 源码含 `registration?.dispose` | 卸载时释放注册 | `setup.test.js`：setup registers everything… tears it down in reverse order |
 | 源码含 `part?.text === DIRECTIVE` | 指令只注入一次 | `setup.test.js`：the context directive is added once |

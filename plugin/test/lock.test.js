@@ -1,17 +1,16 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { createHash } from "node:crypto"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { resolveConfig } from "../src/config.js"
-import { makeDeps } from "../src/state.js"
+import { lockPathFor, makeDeps } from "../src/state.js"
 
 const fakeCtx = (directory) => ({
   storage: { get: async () => undefined, set: async () => {}, remove: async () => {} },
   location: { directory },
 })
-const lockFile = (key) => join(tmpdir(), "truth-locks", `${createHash("sha256").update(key).digest("hex")}.lock`)
+const lockFile = lockPathFor
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const uniqueKey = () => `truth:test:${Date.now()}:${Math.random()}`
 
@@ -54,7 +53,7 @@ test("a held lock is renewed, so a long critical section keeps it", async (t) =>
 test("a lock abandoned with an expired lease is taken over at once", async (t) => {
   const dir = await scratch(t)
   const key = uniqueKey()
-  await mkdir(join(tmpdir(), "truth-locks"), { recursive: true })
+  await mkdir(dirname(lockPathFor(key)), { recursive: true })
   await writeFile(lockFile(key), JSON.stringify({ owner: "ghost", until: Date.now() - 1 }))
   const deps = makeDeps(fakeCtx(dir), key, resolveConfig({ lock: { leaseMs: 200, pollMs: 20 } }))
   const started = Date.now()
@@ -64,7 +63,7 @@ test("a lock abandoned with an expired lease is taken over at once", async (t) =
   assert.ok(Date.now() - started < 150, "an expired lease must not be waited for")
 })
 
-test("waitMs bounds how long a contender waits on a live lock", async (t) => {
+test("waitMs bounds the wait, and today the contender then runs without the lock (a defect AD-8 turns into an error)", async (t) => {
   const dir = await scratch(t)
   const key = uniqueKey()
   const config = resolveConfig({ lock: { leaseMs: 200, pollMs: 20, waitMs: 120 } })
@@ -80,7 +79,7 @@ test("waitMs bounds how long a contender waits on a live lock", async (t) => {
   release()
   await holding
   assert.equal(ran, true)
-  assert.ok(waited >= 100, `the contender should wait about waitMs; it waited ${waited}ms`)
+  assert.ok(waited >= 100 && waited < 2000, `the contender should wait about waitMs and never forever; it waited ${waited}ms`)
 })
 
 test("case files are written whole, with no temporary file left behind", async (t) => {

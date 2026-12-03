@@ -44,23 +44,35 @@ test("wait_until returns as soon as the condition holds", async (t) => {
   assert.equal(stdout.trim(), "tries=3")
 })
 
+test("a check that hangs is cut off, and the wait still ends on time", async (t) => {
+  const base = await scratch(t)
+  const started = Date.now()
+  await assert.rejects(
+    withLib(t, base, { TRUTH_TIMEOUT_S: "2", TRUTH_POLL_S: "1" }, "wait_until \"a hanging check\" bounded 1 node -e 'setTimeout(() => {}, 10000)'"),
+    (error) => error.code === 1 && /FAIL: timed out after/.test(error.stderr),
+  )
+  assert.ok(Date.now() - started < 9000, `the wait should end within seconds; it took ${Date.now() - started}ms`)
+})
+
 test("the case helpers tell a new case apart from the ones that already exist", async (t) => {
   const base = await scratch(t)
   const cases = join(base, ".opencode", "cases")
   await mkdir(cases, { recursive: true })
   await writeFile(join(cases, "case-20261203-aaaaa.md"), "# old\nstatus: open\n")
-  const body = [
+  // set -e: a wrong value at any step fails the whole probe instead of being printed over.
+  const { stdout } = await withLib(t, base, {}, [
+    "set -e",
     `SNAPSHOT=$(mktemp); case_ids > "$SNAPSHOT"`,
-    `if has_new_case "$SNAPSHOT"; then echo "unexpected new case"; exit 1; fi`,
+    `[ -z "$(new_case_since "$SNAPSHOT")" ]`,
     `printf '# new\\nstatus: verdict\\n' > "$(case_file case-20261204-bbbbb)"`,
     `has_new_case "$SNAPSHOT"`,
     `[ "$(new_case_since "$SNAPSHOT")" = "case-20261204-bbbbb" ]`,
+    `[ -f "$(case_file "$(new_case_since "$SNAPSHOT")")" ]`,
     `[ "$(latest_verdict_case)" = "case-20261204-bbbbb" ]`,
     `[ "$(case_status case-20261203-aaaaa)" = "status: open" ]`,
     `[ "$(case_status case-20261204-zzzzz)" = "no file" ]`,
-    `echo helpers-ok`,
-  ].join("; ")
-  const { stdout } = await withLib(t, base, {}, body)
+    "echo helpers-ok",
+  ].join("; "))
   assert.equal(stdout.trim(), "helpers-ok")
 })
 
@@ -100,7 +112,7 @@ const startProbe = (cli, base) =>
     env: { PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller" },
   })
 
-test("a scenario deletes the session it created, with an operation that exists", async (t) => {
+test("a scenario asks the CLI to remove the session it created, with session.remove", async (t) => {
   const cli = await fakeCli(t)
   const { stdout } = await startProbe(cli, await scratch(t))
   assert.match(stdout, /session=ses_fake/)
@@ -109,6 +121,31 @@ test("a scenario deletes the session it created, with an operation that exists",
   assert.ok(!calls.some((call) => call.includes("session.delete")), "session.delete does not exist in the V2 API")
 })
 
+test("from a fresh session to the verdict: the helpers agree on what a case is called", async (t) => {
+  const cli = await fakeCli(t)
+  const base = await scratch(t)
+  await startProbe(cli, base)
+  const cases = join(base, ".opencode", "cases")
+  await mkdir(cases, { recursive: true })
+  await writeFile(join(cases, "case-20261204-abcde.md"), "# case-20261204-abcde\nstatus: verdict\n")
+  const { stdout } = await run("sh", ["-c", `
+. "${lib}";
+set -e
+SESSION=ses_fake
+SNAPSHOT=$(mktemp)
+wait_until "a verdict" has_new_verdict "$SNAPSHOT" "$SESSION"
+ID=$(new_case_since "$SNAPSHOT")
+[ "$ID" = "case-20261204-abcde" ]
+[ -f "$(case_file "$ID")" ]
+echo "verdict=$(case_status "$ID")"
+`], {
+    env: {
+      PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller",
+      TRUTH_TIMEOUT_S: "15", TRUTH_POLL_S: "1",
+    },
+  })
+  assert.equal(stdout.trim(), "verdict=status: verdict")
+})
 test("a failed cleanup is reported instead of hidden", async (t) => {
   const cli = await fakeCli(t, { removeFails: true })
   const { stderr } = await startProbe(cli, await scratch(t))

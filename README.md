@@ -59,7 +59,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 | --- | --- | --- |
 | `reviewerSteps` | 不设置 | 两个 reviewer 子代理的步数预算。不设置时不向平台声明预算，与内置子代理的做法相同（平台对未声明预算的子代理实际给多少步，以平台为准）；设置时不得低于 4（读完案卷、核对一条引用、记录评议，留一步余量） |
 | `lock.leaseMs` | `5000` | 持锁方的租期，持锁期间每半个租期续租一次 |
-| `lock.waitMs` | `5000` | 竞争者等待锁的最长时间；`1` 表示只试一次就放弃 |
+| `lock.waitMs` | `5000` | 竞争者等待锁的最长时间；`1` 表示只试一次就放弃。放弃之后，当前实现会在不持锁的情况下继续执行写入（已知缺陷，计划改为显式报错） |
 | `lock.pollMs` | `50` | 竞争者轮询间隔；租期不得小于它的 4 倍 |
 | `casesDir` | `<位置目录>/.opencode/cases` | 案件档案目录；相对路径按位置目录解析，不按进程工作目录 |
 | `ledgerLimit` | `10` | `/case ledger` 列出的最近案件数 |
@@ -90,7 +90,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - `truth_verdict` 在工具层强制 `FOUND` 门槛：缺预测检验、独立复现或独立同行评议时自动降级为 `PROBABLE`，并记录 `downgradedFrom` / `missing`。
 - `truth_peer_review` 只接受独立 reviewer 子代理（`context.agent`），主模型调用直接拒绝；人类 Accept / Override 只算 calibration。
 - reviewer 身份只能调用 `truth_peer_review`；它调用任何其他 `truth_*` 写工具都会在工具层被拒绝。
-- `/case` 的保留字（`ledger`、`rules`、`open`、`verify`、`act`）用错时只打印用法，不会误开案件；空输入与裸案件号同样不会开案。
+- `/case` 的保留字（`ledger`、`rules`、`verify`、`act`）用错时只打印用法，不会误开案件；拼错的保留字（如 `verfy`）是普通文本，会开案。`open` 只有紧接另一个保留字时才是转义入口（`/case open verify …`），其余情况下是普通的任务词。空输入与裸案件号不会开案。
 - `truth_calibrate` 要求已有 verdict；`truth_consent` 要求非空 action。
 - 事件写入隔离在 `truth:events:*`，不污染 state；注册返回 disposable，cleanup 时释放。
 - 外部行动由 `/case act` 生成一次性 consent token；`truth_consent` 必须提供匹配的 token 与完全一致的 action，否则拒绝。

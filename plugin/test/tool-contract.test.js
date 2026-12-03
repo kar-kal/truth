@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { readFile } from "node:fs/promises"
 import { CASE_STATUS, TRUTH_TYPES } from "../src/constants.js"
 import { makeHarness, openCase } from "./helpers/harness.js"
 
@@ -7,6 +8,7 @@ const TOOL_NAMES = [
   "truth_calibrate", "truth_classify", "truth_consent", "truth_evidence", "truth_falsify",
   "truth_hypothesis", "truth_peer_review", "truth_replicate", "truth_verdict",
 ]
+const REVIEWERS = ["truth-skeptic", "truth-advocate"] // spelled out: the names are the contract with the ledger
 const investigator = { agent: "build" }
 
 test("the engine registers exactly its nine tools, all reachable from Code Mode", async (t) => {
@@ -33,7 +35,7 @@ test("evidence keeps the metadata of external sources", async (t) => {
   const result = await h.tools.truth_evidence.execute(item, investigator)
   assert.match(result.content, /^Evidence attached to /)
   assert.equal((await h.deps.load()).cases[caseId].evidence[0].accessedAt, item.accessedAt)
-  assert.match(await readFileOf(h, caseId), /accessed=2026-12-03T17:05:30Z version=v2/)
+  assert.match(await readFile(h.deps.caseFile(caseId), "utf8"), /accessed=2026-12-03T17:05:30Z version=v2/)
 })
 
 test("a verdict without evidence is downgraded and says why", async (t) => {
@@ -62,15 +64,24 @@ test("a reviewer may write nothing but its peer review", async (t) => {
   const h = await makeHarness(t)
   const caseId = await openCase(h)
   const before = JSON.stringify((await h.deps.load()).cases[caseId])
-  for (const name of TOOL_NAMES.filter((tool) => tool !== "truth_peer_review")) {
-    const result = await h.tools[name].execute({ caseId }, { agent: "truth-advocate" })
-    assert.equal(result.content, "Rejected: truth-advocate is a reviewer and may only record truth_peer_review.", name)
+  for (const agent of REVIEWERS) {
+    for (const name of TOOL_NAMES.filter((tool) => tool !== "truth_peer_review")) {
+      const result = await h.tools[name].execute({ caseId }, { agent })
+      assert.equal(result.content, `Rejected: ${agent} is a reviewer and may only record truth_peer_review.`, `${agent} → ${name}`)
+    }
   }
   assert.equal(JSON.stringify((await h.deps.load()).cases[caseId]), before, "no reviewer call may change the case")
-  assert.match((await h.tools.truth_peer_review.execute({ caseId, verdict: "support", note: "read the file" }, { agent: "truth-advocate" })).content, /^Independent peer review recorded/)
+  for (const agent of REVIEWERS) {
+    const result = await h.tools.truth_peer_review.execute({ caseId, verdict: "support", note: "read the file" }, { agent })
+    assert.match(result.content, /^Independent peer review recorded/)
+  }
 })
 
-async function readFileOf(h, caseId) {
-  const { readFile } = await import("node:fs/promises")
-  return readFile(h.deps.caseFile(caseId), "utf8")
-}
+test("an id that merely names an inherited property is not a case", async (t) => {
+  const h = await makeHarness(t)
+  for (const caseId of ["constructor", "__proto__", "toString", "hasOwnProperty", "case-20261204-zzzzz"]) {
+    const result = await h.tools.truth_evidence.execute({ caseId, source: "file", ref: "x", claim: "c" }, investigator)
+    assert.equal(result.content, `Unknown case: ${caseId}`, caseId)
+  }
+  assert.equal(Object.keys((await h.deps.load()).cases).length, 0)
+})

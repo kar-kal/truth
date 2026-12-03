@@ -52,3 +52,11 @@ test("casesDir, ledgerLimit and approvalBytes are validated", () => {
   rejects({ ledgerLimit: 0 }, /ledgerLimit must be between 1 and 1000, got 0/)
   rejects({ approvalBytes: 15 }, /approvalBytes must be between 16 and 256, got 15/)
 })
+
+test("the ceilings are real bounds, not decoration", () => {
+  rejects({ reviewerSteps: 1001 }, /reviewerSteps must be between 4 and 1000, got 1001/)
+  rejects({ ledgerLimit: 1001 }, /ledgerLimit must be between 1 and 1000, got 1001/)
+  rejects({ approvalBytes: 257 }, /approvalBytes must be between 16 and 256, got 257/)
+  rejects({ lock: { leaseMs: 3_600_001 } }, /lock\.leaseMs must be between 100 and 3600000, got 3600001/)
+  rejects({ lock: { pollMs: 1001 } }, /lock\.pollMs must be between 5 and 1000, got 1001/)
+})

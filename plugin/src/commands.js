@@ -4,7 +4,7 @@ import { readRules, RULES_DIR, RULE_FILES } from "./rules.js"
 import { withWarning } from "./render.js"
 import { STATE_VERSION } from "./state.js"
 import { CASE_STATUS, UNKNOWN_TRUTH_TYPE } from "./constants.js"
-import { USAGE, parseCommand } from "./grammar.js"
+import { SUMMARY, USAGE, parseCommand } from "./grammar.js"
 import { REVIEWER_IDS } from "./roles.js"
 
 export async function registerCommand(ctx, deps, config) {
@@ -13,7 +13,7 @@ export async function registerCommand(ctx, deps, config) {
   return [await ctx.command.transform((editor) => {
     editor.add({
       name: "case",
-      description: "Open a truth case or inspect the ledger: /case <task>, /case ledger, /case rules, /case verify <id>, /case act <id> <action>",
+      description: SUMMARY,
       execute: async (input) => {
         const parsed = parseCommand(input.prompt?.text)
         const say = (text) => ctx.session.synthetic({ sessionID: input.sessionID, text })
