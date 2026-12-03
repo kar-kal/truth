@@ -6,7 +6,7 @@ import { escaped, makeHarness, openCase } from "./helpers/harness.js"
 
 // Expected values are spelled out as literals on purpose: they are the contract with case files,
 // scripts and people, so a renamed constant must fail here instead of silently passing.
-test("a new case opens as unknown and the investigation prompt carries the method", async (t) => {
+test("a new case opens as unknown and the investigation prompt is a procedure", async (t) => {
   const h = await makeHarness(t)
   const caseId = await openCase(h, "why did the build break?")
   const record = (await h.deps.load()).cases[caseId]
@@ -16,26 +16,30 @@ test("a new case opens as unknown and the investigation prompt carries the metho
   const prompt = h.prompts.at(-1)
   assert.match(prompt, new RegExp(`^CASE ${caseId}$`, "m"))
   assert.match(prompt, /^QUESTION: why did the build break\?$/m)
-  const rules = RULE_FILES.map((file) => escaped(join(RULES_DIR, file))).join(" and ")
-  assert.match(prompt, new RegExp(`^0\\. Read the truth rules with the read tool: ${rules}\\.$`, "m"))
-  assert.match(prompt, /Human Accept\/Override is calibration, not peer review/)
-  for (const tool of ["truth_classify", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth_peer_review", "truth_verdict"]) {
-    assert.ok(prompt.includes(tool), `the prompt should name ${tool}`)
-  }
-  assert.match(prompt, /^4c\. Launch truth-skeptic or truth-advocate with the subagent tool/m)
-  assert.match(prompt, /record its review before it runs out of steps/)
+  const rules = RULE_FILES.map((file) => escaped(join(RULES_DIR, file)))
+  assert.match(prompt, new RegExp(`^1\\. Read the rulebook, ${rules[0]}\\. If one of the playbooks in ${rules[1]} fits the truthType and the evidence sources, follow it\\.$`, "m"))
+  // One procedure, in order, with one tool per step.
+  const order = ["truth_classify", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth-skeptic or truth-advocate", "truth_verdict"]
+  const positions = order.map((needle) => {
+    const at = prompt.indexOf(needle)
+    assert.ok(at >= 0, `the prompt should name ${needle}`)
+    return at
+  })
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
+  assert.match(prompt, /^7\. Have truth-skeptic or truth-advocate review the case; pass it only the case ID\.$/m)
+  assert.match(prompt, /^9\. Report the verdict with its evidence refs and how to falsify it\.$/m)
+  assert.match(prompt, /^Style: professional substance, detective delivery\.$/m)
 })
 
-test("/case verify re-opens a case and names both reviewers", async (t) => {
+test("/case verify re-opens a case and hands it to both reviewers", async (t) => {
   const h = await makeHarness(t)
   const caseId = await openCase(h)
   await h.run(`verify ${caseId}`)
   const prompt = h.prompts.at(-1)
   assert.match(prompt, new RegExp(`^REVERIFY CASE ${caseId}$`, "m"))
   assert.match(prompt, new RegExp(`^CASE FILE: ${escaped(h.deps.caseFile(caseId))}$`, "m"))
-  assert.match(prompt, /Launch truth-skeptic AND truth-advocate with the subagent tool/)
-  assert.match(prompt, /Do NOT call truth_peer_review yourself/)
-  assert.match(prompt, /Do not change calibration/)
+  assert.match(prompt, /^2\. Have truth-skeptic AND truth-advocate review it; pass each only the case ID\.$/m)
+  assert.match(prompt, /^Calibration is the human's; leave it unchanged\.$/m)
 })
 
 test("a reserved word used wrongly fails closed and creates nothing", async (t) => {
@@ -76,6 +80,18 @@ test("task words that happen to be property names, or the word open, still open 
   await h.run("toString case-20261204-zzzzz push the branch")
   assert.ok(!h.prompts.at(-1).includes("CONSENT TOKEN"), "a task must not mint a consent token")
   assert.equal(Object.keys((await h.deps.load()).cases).length, 4)
+})
+
+test("/case act states the one prohibition and leaves the guard to the tool", async (t) => {
+  const h = await makeHarness(t)
+  const caseId = await openCase(h)
+  await h.run(`act ${caseId} push the branch`)
+  const prompt = h.prompts.at(-1)
+  assert.match(prompt, new RegExp(`^ACTION REQUEST FOR CASE ${caseId}$`, "m"))
+  assert.match(prompt, /^ACTION: push the branch$/m)
+  assert.match(prompt, /^CONSENT TOKEN: [0-9a-f]{64}$/m)
+  assert.match(prompt, /Do not perform it before the human says Yes\./)
+  assert.doesNotMatch(prompt, /rejected by the tool|strictly/, "a guard the tool enforces is not restated")
 })
 
 test("/case rules answers with the rulebook instead of starting an investigation", async (t) => {

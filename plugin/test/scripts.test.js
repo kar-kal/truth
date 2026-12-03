@@ -44,7 +44,7 @@ test("wait_until returns as soon as the condition holds", async (t) => {
   assert.equal(stdout.trim(), "tries=3")
 })
 
-test("a check that hangs is cut off, and the wait still ends on time", async (t) => {
+test("bounded cuts off a hanging command, and a wait made of failing checks still ends on time", async (t) => {
   const base = await scratch(t)
   const started = Date.now()
   await assert.rejects(
@@ -69,8 +69,6 @@ test("the case helpers tell a new case apart from the ones that already exist", 
     `[ "$(new_case_since "$SNAPSHOT")" = "case-20261204-bbbbb" ]`,
     `[ -f "$(case_file "$(new_case_since "$SNAPSHOT")")" ]`,
     `[ "$(latest_verdict_case)" = "case-20261204-bbbbb" ]`,
-    `[ "$(case_status case-20261203-aaaaa)" = "status: open" ]`,
-    `[ "$(case_status case-20261204-zzzzz)" = "no file" ]`,
     "echo helpers-ok",
   ].join("; "))
   assert.equal(stdout.trim(), "helpers-ok")
@@ -85,10 +83,12 @@ test("a script without a live session refuses to start a scenario instead of han
 })
 
 // A fake `opencode` CLI: it records what it is asked to do and answers the few calls a scenario makes.
-async function fakeCli(t, { removeFails = false } = {}) {
+async function fakeCli(t, { removeFails = false, postReply = '{"data":{"id":"ses_fake"}}' } = {}) {
   const dir = await scratch(t)
   const log = join(dir, "opencode.log")
+  const reply = join(dir, "post.reply")
   await mkdir(join(dir, "bin"))
+  await writeFile(reply, `${postReply}\n`)
   await writeFile(
     join(dir, "bin", "opencode"),
     [
@@ -97,7 +97,7 @@ async function fakeCli(t, { removeFails = false } = {}) {
       'case "$1 $2" in',
       '  "api get") exit 0 ;;',
       '  "api session.get") printf \'{"data":{"model":{"providerID":"p","id":"m"}}}\\n\' ;;',
-      '  "api post") printf \'{"data":{"id":"ses_fake"}}\\n\' ;;',
+      `  "api post") cat "${reply}" ;;`,
       `  "api session.remove") exit ${removeFails ? 1 : 0} ;;`,
       "  *) exit 0 ;;",
       "esac",
@@ -107,18 +107,36 @@ async function fakeCli(t, { removeFails = false } = {}) {
   return { bin: join(dir, "bin"), log }
 }
 
-const startProbe = (cli, base) =>
-  run("sh", ["-c", `. "${lib}"; start_scenario probe`], {
-    env: { PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller" },
-  })
+const probeEnv = (cli, base) => ({
+  PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller",
+})
+
+const startProbe = (cli, base) => run("sh", ["-c", `. "${lib}"; start_scenario probe`], { env: probeEnv(cli, base) })
 
 test("a scenario asks the CLI to remove the session it created, with session.remove", async (t) => {
   const cli = await fakeCli(t)
-  const { stdout } = await startProbe(cli, await scratch(t))
+  const base = await scratch(t)
+  const { stdout } = await startProbe(cli, base)
   assert.match(stdout, /session=ses_fake/)
   const calls = (await readFile(cli.log, "utf8")).trim().split("\n")
   assert.ok(calls.some((call) => call === "api session.remove --param sessionID=ses_fake"), calls.join("\n"))
   assert.ok(!calls.some((call) => call.includes("session.delete")), "session.delete does not exist in the V2 API")
+})
+
+test("a failed cleanup is reported instead of hidden", async (t) => {
+  const cli = await fakeCli(t, { removeFails: true })
+  const base = await scratch(t)
+  const { stderr } = await startProbe(cli, base)
+  assert.match(stderr, /WARNING: could not remove session ses_fake; delete it with: opencode session delete ses_fake/)
+})
+
+test("a session id that cannot be read fails loudly, even under set -eu", async (t) => {
+  const cli = await fakeCli(t, { postReply: "<html>502 Bad Gateway</html>" })
+  const base = await scratch(t)
+  await assert.rejects(
+    run("sh", ["-c", `. "${lib}"; set -eu; start_scenario probe`], { env: probeEnv(cli, base) }),
+    (error) => error.code === 1 && /FAIL: could not read the id of the session/.test(error.stderr) && /502 Bad Gateway/.test(error.stderr),
+  )
 })
 
 test("from a fresh session to the verdict: the helpers agree on what a case is called", async (t) => {
@@ -137,17 +155,8 @@ wait_until "a verdict" has_new_verdict "$SNAPSHOT" "$SESSION"
 ID=$(new_case_since "$SNAPSHOT")
 [ "$ID" = "case-20261204-abcde" ]
 [ -f "$(case_file "$ID")" ]
-echo "verdict=$(case_status "$ID")"
-`], {
-    env: {
-      PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller",
-      TRUTH_TIMEOUT_S: "15", TRUTH_POLL_S: "1",
-    },
-  })
-  assert.equal(stdout.trim(), "verdict=status: verdict")
-})
-test("a failed cleanup is reported instead of hidden", async (t) => {
-  const cli = await fakeCli(t, { removeFails: true })
-  const { stderr } = await startProbe(cli, await scratch(t))
-  assert.match(stderr, /WARNING: could not remove session ses_fake; delete it with: opencode session delete ses_fake/)
+[ "$(grep -m1 '^status:' "$(case_file "$ID")")" = "status: verdict" ]
+echo "verdict-ok"
+`], { env: { ...probeEnv(cli, base), TRUTH_TIMEOUT_S: "15", TRUTH_POLL_S: "1" } })
+  assert.equal(stdout.trim(), "verdict-ok")
 })

@@ -9,6 +9,7 @@ import { REVIEWER_IDS } from "./roles.js"
 
 export async function registerCommand(ctx, deps, config) {
   const { load, withLock, writeCase, newId, findCase, key } = deps
+  const [rulebook, playbooks] = RULE_FILES.map((file) => join(RULES_DIR, file))
 
   return [await ctx.command.transform((editor) => {
     editor.add({
@@ -19,7 +20,7 @@ export async function registerCommand(ctx, deps, config) {
         const say = (text) => ctx.session.synthetic({ sessionID: input.sessionID, text })
         const send = (text) => ctx.session.prompt({ ...input.prompt, sessionID: input.sessionID, text, delivery: input.delivery })
 
-        // Reserved words fail closed: a typo never opens a case.
+        // A reserved word used wrongly fails closed: it never opens a case.
         if (parsed.kind === "usage") return say(parsed.expected ? `${parsed.expected}\n\n${USAGE}` : USAGE)
         if (parsed.kind === "rules") return say(await readRules())
 
@@ -48,17 +49,16 @@ export async function registerCommand(ctx, deps, config) {
 
         if (parsed.kind === "verify") {
           if (!findCase(state, parsed.caseId)) return say(`Unknown case: ${parsed.caseId}`)
-          const caseFile = deps.caseFile(parsed.caseId)
           const prompt = [
             `REVERIFY CASE ${parsed.caseId}`,
-            `CASE FILE: ${caseFile}`,
+            `CASE FILE: ${deps.caseFile(parsed.caseId)}`,
             "",
             "Re-verify this case independently.",
             "1. Read the case file and its evidence.",
-            `2. Launch ${REVIEWER_IDS.join(" AND ")} with the subagent tool. Each must read the case file and record truth_peer_review. Do NOT call truth_peer_review yourself.`,
-            "3. Compare the two reviews with the existing verdict.",
-            "4. If the reviews overturn the verdict, use truth_verdict with status CONTESTED and explain. If they support it, report that. If the case has no verdict, write one after the reviews.",
-            "5. Do not change calibration; that is human-only.",
+            `2. Have ${REVIEWER_IDS.join(" AND ")} review it; pass each only the case ID.`,
+            "3. Compare their reviews with the existing verdict.",
+            "4. If they overturn it, record a CONTESTED verdict with truth_verdict and explain. If they support it, say so. If the case has no verdict yet, record one after the reviews.",
+            "Calibration is the human's; leave it unchanged.",
           ].join("\n")
           return send(prompt)
         }
@@ -81,12 +81,10 @@ export async function registerCommand(ctx, deps, config) {
             `ACTION: ${action}`,
             `CONSENT TOKEN: ${token}`,
             "",
-            "This action may change external state. Follow consent strictly:",
-            "1. Use the question tool to ask the human: 'Approve this action? Yes / Edit / Cancel'.",
-            "2. Only if the human answers Yes, perform the action and record truth_consent with caseId, the exact ACTION above, the CONSENT TOKEN above, and decision approve.",
-            "3. If Edit, revise the action and re-run /case act to obtain a new token, then ask again. If Cancel, record truth_consent with decision reject and stop.",
-            "4. Never perform a write operation before explicit human approval.",
-            "5. truth_consent without a matching pending token/action is rejected by the tool.",
+            "This action may change external state. Do not perform it before the human says Yes.",
+            "1. Ask the human with the question tool: 'Approve this action? Yes / Edit / Cancel'.",
+            "2. Yes: perform the action, then record it with truth_consent (caseId, this ACTION, this CONSENT TOKEN, decision approve).",
+            "3. Edit: revise the action and rerun /case act for a new token, then ask again. Cancel: record decision reject with truth_consent and stop.",
           ].join("\n")
           return send(prompt)
         }
@@ -117,36 +115,22 @@ export async function registerCommand(ctx, deps, config) {
         })
         const writeWarning = await writeCase(id, record)
 
-        let contextLine = ""
-        try {
-          const vcs = await ctx.vcs.get()
-          contextLine = `\nRepository context: branch=${vcs?.branch?.current ?? "unknown"}`
-        } catch {
-          contextLine = "\nRepository context: unavailable"
-        }
-
-        const rulesToRead = RULE_FILES.map((file) => join(RULES_DIR, file)).join(" and ")
         const prompt = [
           ...(writeWarning ? [`WARNING: ${writeWarning}`] : []),
           `CASE ${id}`,
           `QUESTION: ${record.question}`,
-          contextLine,
           "",
-          "Investigate this case as a detective.",
-          `0. Read the truth rules with the read tool: ${rulesToRead}.`,
-          "1. Classify truthType from question and evidence; use truth_classify with rationale; never assume factual.",
-          "1b. Formulate a testable, refutable hypothesis and an IF-THEN prediction. Design a read-only test with variables/controls. Use truth_hypothesis with hypothesis/prediction/testDesign/controls/uncertainty/alternatives.",
-          "2. Gather evidence with available read-only tools. Each item needs source/ref/claim. If the claim reaches outside the repository, actively search authoritative external sources and record URL with accessedAt; if the question is about this engine itself, use API registries, logs and actual session tool calls as runtime evidence.",
-          "3. Use truth_evidence for every evidence item (include accessedAt/version for external sources).",
-          "4. Try at least one counterexample, including external contradicting evidence when relevant, and use truth_falsify.",
-          "4b. Verify by a second independent path and record it with truth_replicate.",
-          `4c. Launch ${REVIEWER_IDS.join(" or ")} with the subagent tool. Give it only the case ID, ask it to read the case file itself and record truth_peer_review, and tell it to record its review before it runs out of steps. Do NOT call truth_peer_review yourself; only the reviewer subagent can.`,
-          "5. Compare observed evidence with the prediction and use truth_verdict with claim/confidence/status/falsificationTest. If inconclusive, revise the hypothesis and retest, but still record a verdict reflecting the current evidence.",
-          "5b. FOUND requires a prediction check, one replication, and one independent subagent peer review. Human Accept/Override is calibration, not peer review.",
-          "6. Report the verdict in chat with evidence refs and how to falsify it.",
-          "If evidence is insufficient, use status INSUFFICIENT and state exactly what is missing.",
-          "Never answer a fact about this project from memory first; open a case and collect evidence.",
-          "Style: professional substance, detective but non-rigid delivery.",
+          "Investigate this case in this order:",
+          `1. Read the rulebook, ${rulebook}. If one of the playbooks in ${playbooks} fits the truthType and the evidence sources, follow it.`,
+          "2. Classify the truthType from the question and record it with truth_classify.",
+          "3. Record a testable hypothesis and an IF-THEN prediction with truth_hypothesis.",
+          "4. Gather evidence with read-only tools and record each item with truth_evidence (source, ref, claim; accessedAt for external sources).",
+          "5. Try to falsify the claim and record the attempt with truth_falsify.",
+          "6. Verify by a second path and record it with truth_replicate.",
+          `7. Have ${REVIEWER_IDS.join(" or ")} review the case; pass it only the case ID.`,
+          "8. Record the verdict with truth_verdict (claim, confidence, status, falsificationTest). If the evidence is inconclusive, revise the hypothesis and test again; then record the verdict the evidence supports.",
+          "9. Report the verdict with its evidence refs and how to falsify it.",
+          "Style: professional substance, detective delivery.",
         ].join("\n")
 
         return send(prompt)

@@ -29,8 +29,8 @@ export const SUMMARY = `Open a truth case or inspect the ledger: ${[FREE_TEXT, .
 //   { kind: "verify", caseId } | { kind: "act", caseId, action }
 //   { kind: "case-id", caseId }                      a bare case id: nothing is created
 //   { kind: "usage", expected? }                     empty input, or a reserved word used wrongly
-// A correctly spelled reserved word used wrongly never opens a case, so a slip of the keyboard
-// cannot start an investigation. A misspelled one ("verfy …") is free text and does open one.
+// A reserved word used wrongly never opens a case. A misspelled one ("verfy …") is free text and
+// does open one: the grammar does not guess at what was meant.
 export function parseCommand(text) {
   const trimmed = String(text ?? "").trim()
   if (!trimmed) return { kind: "usage" }

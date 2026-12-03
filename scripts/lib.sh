@@ -1,15 +1,20 @@
 # Shared helpers for the runtime verification scripts. Source it from a scenario script; never run it.
 #
-#   TRUTH_TIMEOUT_S    hard upper bound, in wall-clock seconds, for waiting on one condition (default 300)
-#   TRUTH_POLL_S       seconds between two re-checks (default 5)
-#   TRUTH_CALL_LIMIT_S limit for a single call to the OpenCode CLI made inside a wait (default 60)
+#   TRUTH_TIMEOUT_S    wall-clock limit for one wait (default 300: a verdict from a real model takes
+#                      one to four minutes, five leaves room for a slow one)
+#   TRUTH_POLL_S       seconds between two re-checks (default 5: case files change once per tool
+#                      call, and polling faster only adds load)
+#   TRUTH_CALL_LIMIT_S limit for one call to the OpenCode CLI (default 60: a round trip to the
+#                      local server takes seconds, a minute means it is stuck)
 #   TRUTH_BASE         the repository the scenarios investigate (default: the repository holding this file)
 #
-# Nothing in here polls forever: every wait is bounded by wall-clock time, and every CLI call made
-# inside a wait runs under its own limit. Every session a script creates is removed when the script
+# What is bounded, exactly: every wait ends after TRUTH_TIMEOUT_S of wall-clock time, and every call
+# to the OpenCode CLI runs under TRUTH_CALL_LIMIT_S. The file scans inside the checks (find, grep,
+# ls, python3) are not separately bounded. Every session a script creates is removed when the script
 # exits (with session.remove; the V2 API has no session.delete), and a failed cleanup is reported,
-# never hidden. Written for POSIX sh; find -maxdepth, grep -m1 and mktemp are the only widely
-# supported extensions used.
+# never hidden. The one exception is a session whose id the script could not read: the script then
+# fails and says so. Written for POSIX sh; the extensions used are find -maxdepth, grep -m1, mktemp
+# and date +%s.
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -53,13 +58,15 @@ remove_session() {
 # remembers which cases already exist so the scenario can tell its own case apart.
 start_scenario() {
   require_server
-  MODEL=$(api session.get --param sessionID="$OPENCODE_SESSION_ID" \
-    | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["model"], separators=(",",":")))' 2>/dev/null)
+  # Under set -eu, which every scenario runs, no failing call may end the script before its message.
+  MODEL=$(api session.get --param sessionID="$OPENCODE_SESSION_ID" 2>/dev/null \
+    | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["model"], separators=(",",":")))' 2>/dev/null || true)
   [ -n "$MODEL" ] || fail "could not read the model of the calling session"
   PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"location":{"directory":sys.argv[1]},"model":json.loads(sys.argv[2])}, separators=(",",":")))' "$TRUTH_BASE" "$MODEL")
-  SESSION=$(api post /api/session --data "$PAYLOAD" | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])' 2>/dev/null)
-  [ -n "$SESSION" ] || fail "could not create a session"
-  # The cleanup is armed the moment the session exists, before anything else has a chance to fail.
+  REPLY=$(api post /api/session --data "$PAYLOAD" 2>/dev/null || true)
+  SESSION=$(printf '%s' "$REPLY" | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])' 2>/dev/null || true)
+  [ -n "$SESSION" ] || fail "could not read the id of the session the server was asked to create; if one exists, remove it by hand (opencode session list). Reply: ${REPLY:-<empty>}"
+  # The cleanup is armed as soon as the id is known.
   trap 'remove_session "$SESSION"; rm -f "${SNAPSHOT:-}"' EXIT
   trap 'exit 130' INT TERM
   SNAPSHOT=$(mktemp)
@@ -87,10 +94,6 @@ new_case_since() {
 }
 
 case_file() { echo "$CASES/$1.md"; }
-
-case_status() {
-  if [ -n "$1" ] && [ -f "$(case_file "$1")" ]; then grep -m1 '^status:' "$(case_file "$1")"; else echo "no file"; fi
-}
 
 file_mtime() { python3 -c 'import os,sys; print(int(os.path.getmtime(sys.argv[1])))' "$1" 2>/dev/null || echo 0; }
 

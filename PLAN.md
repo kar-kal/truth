@@ -199,7 +199,7 @@ plugin/references/playbooks.md
 - calibration / streak / badge / unlock
 
 ### 阶段 4：验证与交付
-- `scripts/verify.sh`（每个模块与脚本的语法检查 + 全部测试，不需要会话）与 `scripts/verify-all.sh`（运行时场景矩阵；场景共用 `scripts/lib.sh`，受 `TRUTH_TIMEOUT_S` 约束并清理自己创建的会话）
+- `scripts/verify.sh`（每个模块与脚本的语法检查 + 全部测试，不需要会话）与 `scripts/verify-all.sh`（运行时场景矩阵；场景共用 `scripts/lib.sh`，每次等待受 `TRUTH_TIMEOUT_S` 约束，并清理自己创建的会话）
 - `plugin/test/*.test.js`：单元、契约、装配、锁、lint 与脚本测试（`npm test --prefix plugin`）
 - `.github/workflows/verify.yml` CI（push/PR 跑 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）
 - README 更新
@@ -217,11 +217,11 @@ plugin/references/playbooks.md
 - Accept/Override 更新校准
 - consent 路径仍要求人工确认
 - 移除插件后核心能力可恢复
-- 单元与行为测试本地通过；2026-12-04 仓库公开之前，CI 因账户账单问题从未启动（7 次全部失败）；公开后第一次推送即通过（run 47171885260）
-- 原 `verify.sh` 的 43 条字符串断言已于 2026-12-04 经 owner 批准由行为测试取代，逐条对应关系见 `scripts/MAPPING.md`；原有 11 项单元测试保持不变
+- 单元与行为测试在本地与 CI（Node 22）通过
+- `verify.sh` 不含字符串断言；原断言与替代测试的对应见 `scripts/MAPPING.md`
 - 所有验证脚本从脚本位置推导仓库根目录；运行时场景受 `TRUTH_TIMEOUT_S` 约束并清理自己创建的会话
-- 2026-12-03 旧版脚本的全矩阵曾通过；最终改动后只完成静态/单测与最小 `/case` smoke（`case-20261204-mplag`），未重跑全矩阵；共享库版本的运行时场景尚未重跑；未裁决 smoke 案件移入 `.opencode/cases/archive/`（可逆）
-- 2026-12-04：按 owner 决定，52 份 2026-12-03 的验证用案卷与 `scripts/tui-smoke.py` 已从仓库删除（git 历史保留），残留的 `plugin/node_modules` 已从磁盘删除；`main` 已快进，包含配置整理与行为测试的提交，并已推送；仓库已公开（owner 决定，用于让 CI 运行）；本机归档的 14 份未裁决 smoke 案卷已删除
+- 运行时场景矩阵：2026-12-03 的旧版脚本曾全量通过；脚本改为共享库版本后，除 smoke 外尚未重跑
+- 未实现的公理与在途的决策编号见 `REFACTOR-PLAN.md`
 
 ## 11. 回滚
 
@@ -230,7 +230,6 @@ plugin/references/playbooks.md
 - 删除 `.opencode/cases/`
 - 删除 storage 中 `truth:${projectID}` 键
 
-旧项目 `opencode-commands-test` 及旧全局 10 个 Markdown 命令已删除，不受影响。
 
 ## 12. 风格
 

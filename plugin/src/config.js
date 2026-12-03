@@ -1,7 +1,6 @@
 // Operational parameters of the engine. Any value that changes runtime behavior lives here with a
-// default, a bound and a reason; other modules must not embed such values. With no options the plugin
-// keeps its documented behavior; the two defaults that deliberately differ from the pre-config code
-// (the reviewer step budget and the consent token format) are called out in README.md.
+// default, a bound and a reason; other modules must not embed such values. The defaults are
+// documented in README.md.
 
 // Floor for a configured reviewer budget. Derived from the reviewer's own instructions, not measured:
 // read the case file (1), check one reference (1), record the review (1), plus one step of slack.
@@ -9,8 +8,8 @@ export const MIN_REVIEWER_STEPS = 4
 
 export const DEFAULTS = Object.freeze({
   // Step budget of the two reviewer subagents. null leaves it unset, so they get whatever the platform
-  // gives a subagent that declares no budget, like the built-in subagents do. (A hard-coded 6 once cut
-  // both reviewers off before either could record a review.)
+  // gives a subagent that declares no budget, as the built-in subagents do. (A fixed budget proved too
+  // small for real cases.)
   reviewerSteps: null,
   lock: Object.freeze({
     leaseMs: 5000, // how long a holder's claim stays valid without renewal

@@ -63,7 +63,7 @@ test("a lock abandoned with an expired lease is taken over at once", async (t) =
   assert.ok(Date.now() - started < 150, "an expired lease must not be waited for")
 })
 
-test("waitMs bounds the wait, and today the contender then runs without the lock (a defect AD-8 turns into an error)", async (t) => {
+test("waitMs bounds the wait, and today the contender then runs without the lock (a defect REFACTOR-PLAN.md AD-8 turns into an error)", async (t) => {
   const dir = await scratch(t)
   const key = uniqueKey()
   const config = resolveConfig({ lock: { leaseMs: 200, pollMs: 20, waitMs: 120 } })
