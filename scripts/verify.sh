@@ -90,6 +90,11 @@ SESSION=$(opencode api post /api/session --data "$PAYLOAD" | python3 -c 'import 
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"smoke test case creation"}' >/dev/null
 NEW=0
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   NEW=$(comm -13 "$BEFORE" "$AFTER" | wc -l | tr -d ' ')

@@ -12,6 +12,10 @@ echo "model=$MODEL"
 echo "session=$SESSION"
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"verify '"$CASE"'"}' >/dev/null
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    exit 1
+  fi
   NOW=$(python3 -c 'import os,sys; print(int(os.path.getmtime(sys.argv[1])))' "$F" 2>/dev/null || echo 0)
   if [ "$NOW" -gt "$BEFORE" ] && grep -q '^status: verdict' "$F"; then
     echo "VERIFY OK: $CASE re-verified"

@@ -11,6 +11,11 @@ echo "model=$MODEL"
 echo "session=$SESSION"
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"请用外部官方文档核验：OpenCode V2 TUI 的默认 leader 键是什么？必须记录 web 来源 URL 和 accessedAt。"}' >/dev/null
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   LATEST=""

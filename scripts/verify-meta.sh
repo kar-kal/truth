@@ -16,6 +16,11 @@ find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/d
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"真相 skill 是否在默认 /case 流程中被加载？请查注册状态、日志和实际 tool calls，不要只翻文档。"}' >/dev/null
 
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   LATEST=""

@@ -16,6 +16,11 @@ find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/d
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"请用完整科学方法查明：当前仓库位于哪个分支？必须记录可检验假设、IF-THEN 预测、对照测试、独立复现；同行评议必须由 truth-skeptic 或 truth-advocate 子代理启动并记录，主模型不得自己写。"}' >/dev/null
 
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   LATEST=""

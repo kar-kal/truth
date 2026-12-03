@@ -43,11 +43,11 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 ## 位置
 
 - 计划：`PLAN.md`
-- 插件：`plugin/`（项目内；全局 `opencode.json` 指向此目录，独立 `node_modules`，`@opencode/plugin` 锁定 2.4.1）
+- 插件：`plugin/`（项目内；无 npm 依赖，`Plugin.define` 用本地 shim）
 - 插件模块：`plugin/src/{index,constants,state,render,rules,agents,tools,commands}.js`
 - 规则书：`plugin/references/`（外部核验与元调查也在其中）
 - 案件档案：`.opencode/cases/`（51 份已裁决案件；13 份未裁决的 smoke-test 案件归档在 `.opencode/cases/archive/`，可 `mv` 还原）
-- 全矩阵验证：`./scripts/verify-all.sh`（静态、注册、案件创建、当前会话模型的 6 项全流程验证；2026-12-03 结果 `ALL VERIFICATIONS OK`）
+- 全流程验证：`./scripts/verify-all.sh`（无时限；最终改动后未重跑全矩阵，仅完成最小 `/case` smoke）
 - 单元测试：`plugin/test/unit.test.js`（`npm test --prefix plugin`）
 - CI：`.github/workflows/verify.yml`（push/PR 运行单测与静态检查）
 - 验证：`./scripts/verify.sh`（静态/注册/案件创建；无会话或服务时自动跳过运行时检查）

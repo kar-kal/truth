@@ -220,7 +220,7 @@ plugin/references/playbooks.md
 - 单元测试通过，CI 在 push/PR 自动运行
 - 工具层 FOUND 门槛、peer review agent guard、consent token 与 streak 规则有静态断言与 11 项单元测试覆盖
 - 所有验证脚本从脚本位置推导仓库根目录，`CI` 在无本机配置/服务时只跑单测与静态检查
-- 2026-12-03 全矩阵结果 `ALL VERIFICATIONS OK`；未形成裁决的 13 份 smoke-test 案件移入 `.opencode/cases/archive/`（可逆），51 份已裁决案件保留
+- 2026-12-03 全矩阵曾通过；最终改动后只完成静态/单测与最小 `/case` smoke（`case-20261204-mplag`），未重跑全矩阵；未裁决 smoke 案件移入 `.opencode/cases/archive/`（可逆）
 
 ## 11. 回滚
 

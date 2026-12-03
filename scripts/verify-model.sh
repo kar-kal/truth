@@ -16,6 +16,11 @@ find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/d
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"用一句话说明这个项目的目标"}' >/dev/null
 
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   LATEST=""

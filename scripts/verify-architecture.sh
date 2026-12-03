@@ -11,6 +11,11 @@ echo "model=$MODEL"
 echo "session=$SESSION"
 opencode api session.command --param sessionID="$SESSION" --data '{"name":"case","text":"评估当前 真相 引擎的全局架构、代码鲁棒性与结构性是否优秀。请读 PLAN.md、README.md、plugin/src/index.js、references/*.md 和 scripts/*.sh；按科学方法给出证据、反证与裁决。"}' >/dev/null
 while :; do
+  if ! opencode api session.get --param sessionID="$SESSION" >/dev/null 2>&1; then
+    echo "FAIL: session unavailable" >&2
+    rm -f "$BEFORE"
+    exit 1
+  fi
   AFTER=$(mktemp)
   find "$BASE/.opencode/cases" -type f -name 'case-*.md' -exec basename {} \; 2>/dev/null | sort > "$AFTER"
   LATEST=""
