@@ -18,13 +18,13 @@
 私有仓库需先登录 GitHub（`gh auth login`）：
 
 ```sh
-gh api repos/kar-kal/truth/contents/install.sh --raw | sh
+gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/install.sh | sh
 ```
 
 卸载：
 
 ```sh
-gh api repos/kar-kal/truth/contents/uninstall.sh --raw | sh
+gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/uninstall.sh | sh
 ```
 
 安装脚本把插件 clone 到 `~/.config/opencode/plugins/truth` 并写入 `~/.config/opencode/opencode.json` 的 `plugins`。可设 `TRUTH_HOME` / `OPENCODE_CONFIG` / `TRUTH_REPO` 覆盖。
