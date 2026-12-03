@@ -1,17 +1,21 @@
 import { define } from "./plugin.js"
-import { DIRECTIVE } from "./constants.js"
+import { DIRECTIVE, PLUGIN_ID, eventsKeyFor, storageKey } from "./constants.js"
+import { resolveConfig } from "./config.js"
 import { makeDeps } from "./state.js"
 import { registerAgents } from "./agents.js"
 import { registerTools } from "./tools.js"
 import { registerCommand } from "./commands.js"
 
 export default define({
-  id: "truth",
+  id: PLUGIN_ID,
   async setup(ctx) {
-    const key = `truth:${ctx.location?.project?.id ?? ctx.location?.directory ?? "unknown"}`
-    const eventsKey = `truth:events:${ctx.location?.project?.id ?? ctx.location?.directory ?? "unknown"}`
+    // A misspelled or out-of-range option fails loudly at load instead of being ignored.
+    const config = resolveConfig(ctx.options ?? {})
+    const scope = ctx.location?.project?.id ?? ctx.location?.directory ?? "unknown"
+    const key = storageKey(scope)
+    const eventsKey = eventsKeyFor(scope)
     const registrations = []
-    const deps = makeDeps(ctx, key)
+    const deps = makeDeps(ctx, key, config)
     const controller = new AbortController()
 
     registrations.push(await ctx.session.hook("context", (event) => {
@@ -20,9 +24,9 @@ export default define({
       }
     }))
 
-    registrations.push(...await registerAgents(ctx))
+    registrations.push(...await registerAgents(ctx, config))
     registrations.push(...await registerTools(ctx, deps))
-    registrations.push(...await registerCommand(ctx, deps))
+    registrations.push(...await registerCommand(ctx, deps, config))
 
     void (async () => {
       try {

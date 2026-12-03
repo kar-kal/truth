@@ -6,6 +6,6 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test test/unit.test.js"
+    "test": "node --test test/unit.test.js test/config.test.js test/roles.test.js test/registration.test.js test/install.test.js"
   }
 }

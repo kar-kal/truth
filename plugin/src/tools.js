@@ -1,5 +1,6 @@
 import { withWarning } from "./render.js"
 import { consentGuard, consumePending, streakAfter, verdictGate } from "./guards.js"
+import { isReviewer } from "./roles.js"
 
 export async function registerTools(ctx, deps) {
   const { load, withLock, writeCase, findCase } = deps
@@ -132,7 +133,7 @@ export async function registerTools(ctx, deps) {
       options: { codemode: true },
       execute: (input, context) => withLock(async () => {
         const reviewer = context?.agent
-        if (reviewer !== "truth-skeptic" && reviewer !== "truth-advocate") {
+        if (!isReviewer(reviewer)) {
           return { content: `Peer review rejected: only independent reviewer subagents may record peer review; got ${reviewer ?? "unknown"}.` }
         }
         const state = await load()

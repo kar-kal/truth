@@ -1,3 +1,5 @@
+import { CONFIDENCE } from "./constants.js"
+
 export function verdictGate(record, input) {
   const missing = []
   if (!record.evidence?.length) missing.push("evidence")
@@ -21,11 +23,11 @@ export function verdictGate(record, input) {
   let confidence = Number(input.confidence)
   let warning = null
   if (!Number.isFinite(confidence)) {
-    confidence = 0.5
-    warning = "invalid confidence clamped to 0.5"
-  } else if (confidence < 0 || confidence > 1) {
-    confidence = Math.max(0, Math.min(1, confidence))
-    warning = "confidence clamped to [0,1]"
+    confidence = CONFIDENCE.fallback
+    warning = `invalid confidence clamped to ${CONFIDENCE.fallback}`
+  } else if (confidence < CONFIDENCE.min || confidence > CONFIDENCE.max) {
+    confidence = Math.max(CONFIDENCE.min, Math.min(CONFIDENCE.max, confidence))
+    warning = `confidence clamped to [${CONFIDENCE.min},${CONFIDENCE.max}]`
   }
   if (downgradedFrom) {
     warning = [warning, `${downgradedFrom} downgraded to ${status}: missing ${missing.join(", ")}`].filter(Boolean).join("; ")

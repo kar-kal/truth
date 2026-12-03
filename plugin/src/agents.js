@@ -1,21 +1,16 @@
-export async function registerAgents(ctx) {
+import { REVIEWER_PERMISSIONS, REVIEWER_ROLES } from "./roles.js"
+
+export async function registerAgents(ctx, config) {
   return [await ctx.agent.transform((editor) => {
-    const roles = [
-      ["truth-skeptic", "Independent peer reviewer who tries to disprove the case.", "You are an independent peer reviewer (skeptic). Read the case file before any verdict is written. Challenge evidence, method, prediction, and reasoning. Record one truth_peer_review with verdict and note. Do not write the verdict and do not edit files."],
-      ["truth-advocate", "Independent peer reviewer who builds the strongest evidence-backed case.", "You are an independent peer reviewer (advocate). Read the case file before any verdict is written. Identify the strongest supported conclusions and the weakest links. Record one truth_peer_review with verdict and note. Do not write the verdict and do not edit files."],
-    ]
-    for (const [id, description, system] of roles) {
-      editor.update(id, (agent) => {
-        agent.description = description
+    for (const role of REVIEWER_ROLES) {
+      editor.update(role.id, (agent) => {
+        agent.description = role.description
         agent.mode = "subagent"
         agent.hidden = true
-        agent.steps = 6
-        agent.system = system
-        agent.permissions = [
-          { action: "edit", resource: "*", effect: "deny" },
-          { action: "shell", resource: "*", effect: "deny" },
-          { action: "subagent", resource: "*", effect: "deny" },
-        ]
+        // null leaves the platform default in place, exactly like the built-in subagents.
+        if (config.reviewerSteps !== null) agent.steps = config.reviewerSteps
+        agent.system = role.system
+        agent.permissions = REVIEWER_PERMISSIONS.map((rule) => ({ ...rule }))
       })
     }
   })]

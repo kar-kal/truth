@@ -16,3 +16,13 @@ export const PLAYBOOKS = [
   "5 bug hunt | 6 provenance | 7 archaeology | 8 status deposition",
   "9 pattern bingo | 10 release chronicle",
 ].join("\n")
+
+// Identity of the plugin. Every storage key and lock name derives from it.
+export const PLUGIN_ID = "truth"
+
+// Storage keys are built here and nowhere else.
+export const storageKey = (scope) => `${PLUGIN_ID}:${scope}`
+export const eventsKeyFor = (scope) => `${PLUGIN_ID}:events:${scope}`
+
+// Confidence is a score in [min, max]; an unusable input falls back to `fallback`.
+export const CONFIDENCE = Object.freeze({ min: 0, max: 1, fallback: 0.5 })

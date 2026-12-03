@@ -40,6 +40,33 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 调查工具：`truth_classify`、`truth_hypothesis`、`truth_evidence`、`truth_falsify`、`truth_replicate`、`truth_peer_review`、`truth_consent`、`truth_verdict`、`truth_calibrate`。案件先以 `unknown` 开案；同行评议只能由 `truth-skeptic` / `truth-advocate` 独立子代理写入，人类只做 Accept / Override 校准和外部行动同意。
 
+## 配置
+
+运营参数集中在一个地方（`plugin/src/config.js`），每一项都有默认值、边界和理由；代码的其他位置不得再内嵌这类数值，默认值下的行为与不配置时完全一致。需要覆盖时，把插件条目从字符串写成对象：
+
+```jsonc
+{
+  "plugins": [
+    {
+      "package": "/home/you/.config/opencode/plugins/truth/plugin",
+      "options": { "reviewerSteps": 30, "lock": { "leaseMs": 10000, "waitMs": 20000 } }
+    }
+  ]
+}
+```
+
+| 选项 | 默认 | 含义 |
+| --- | --- | --- |
+| `reviewerSteps` | 不设置 | 两个 reviewer 子代理的步数预算。不设置即继承平台默认，与内置子代理一致；设置时不得低于 4（读完案卷、核对一条引用、记录评议） |
+| `lock.leaseMs` | `5000` | 持锁方的租期，持锁期间每半个租期续租一次 |
+| `lock.waitMs` | `5000` | 竞争者等待锁的最长时间 |
+| `lock.pollMs` | `50` | 竞争者轮询间隔；租期不得小于它的 4 倍 |
+| `casesDir` | `<位置目录>/.opencode/cases` | 案件档案目录 |
+| `ledgerLimit` | `10` | `/case ledger` 列出的最近案件数 |
+| `approvalBytes` | `32` | 同意令牌的随机字节数（以十六进制显示） |
+
+拼错的选项名或越界的值会让插件在加载时报错，而不是被静默忽略。reviewer 的身份定义只有一处（`plugin/src/roles.js`）：注册 reviewer 与守卫接受谁的评议，读的是同一份定义。
+
 ## 位置
 
 - 计划：`PLAN.md`
@@ -48,7 +75,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 规则书：`plugin/references/`（外部核验与元调查也在其中）
 - 案件档案：`.opencode/cases/`（51 份已裁决案件；13 份未裁决的 smoke-test 案件归档在 `.opencode/cases/archive/`，可 `mv` 还原）
 - 全流程验证：`./scripts/verify-all.sh`（无时限；最终改动后未重跑全矩阵，仅完成最小 `/case` smoke）
-- 单元测试：`plugin/test/unit.test.js`（`npm test --prefix plugin`）
+- 测试：`plugin/test/*.test.js`——纯函数、配置校验、用假 ctx 的注册契约、安装脚本（`npm test --prefix plugin`）
 - CI：`.github/workflows/verify.yml`（push/PR 运行单测与静态检查）
 - 验证：`./scripts/verify.sh`（静态/注册/案件创建；无会话或服务时自动跳过运行时检查）
 - 当前会话模型全流程验证：`./scripts/verify-model.sh`（读取当前会话模型，不在全局设置默认模型，不传 `--model`）

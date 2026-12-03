@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto"
 import { join } from "node:path"
 import { readRules, RULES_DIR } from "./rules.js"
 import { withWarning } from "./render.js"
+import { STATE_VERSION } from "./state.js"
 
-export async function registerCommand(ctx, deps) {
+export async function registerCommand(ctx, deps, config) {
   const { load, withLock, writeCase, newId, findCase, key } = deps
 
   return [await ctx.command.transform((editor) => {
@@ -16,12 +18,12 @@ export async function registerCommand(ctx, deps) {
         if (text === "ledger") {
           const lines = [
             `TRUTH LEDGER · ${key}`,
-            `schemaVersion: ${state.schemaVersion ?? 1}`,
+            `schemaVersion: ${state.schemaVersion ?? STATE_VERSION}`,
             `streak: ${state.streak}`,
             `badges: ${state.badges.join(", ") || "none"}`,
             `cases: ${Object.keys(state.cases).length}`,
           ]
-          for (const record of Object.values(state.cases).slice(-10)) {
+          for (const record of Object.values(state.cases).slice(-config.ledgerLimit)) {
             lines.push(
               `- ${record.id} · ${record.truthType} · ${record.status} · evidence=${record.evidence?.length ?? 0} · verdict=${record.verdict?.status ?? "none"} · calibration=${record.calibration ?? "pending"}`,
             )
@@ -42,7 +44,7 @@ export async function registerCommand(ctx, deps) {
             await ctx.session.synthetic({ sessionID: input.sessionID, text: `Unknown case: ${caseId}` })
             return
           }
-          const caseFile = join(ctx.location.directory, ".opencode", "cases", `${caseId}.md`)
+          const caseFile = deps.caseFile(caseId)
           const prompt = [
             `REVERIFY CASE ${caseId}`,
             `CASE FILE: ${caseFile}`,
@@ -67,7 +69,7 @@ export async function registerCommand(ctx, deps) {
             await ctx.session.synthetic({ sessionID: input.sessionID, text: "Usage: /case act <caseID> <action description>" })
             return
           }
-          const token = Math.random().toString(36).slice(2)
+          const token = randomBytes(config.approvalBytes).toString("hex")
           await withLock(async () => {
             const s = await load()
             const record = findCase(s, caseId)
@@ -141,7 +143,7 @@ export async function registerCommand(ctx, deps) {
           "3. Use truth_evidence for every evidence item (include accessedAt/version for external sources).",
           "4. Try at least one counterexample, including external contradicting evidence when relevant, and use truth_falsify.",
           "4b. Verify by a second independent path and record it with truth_replicate.",
-          "4c. Launch truth-skeptic or truth-advocate with the subagent tool. Give it the case ID and ask it to read the case file and record truth_peer_review. Do NOT call truth_peer_review yourself; only the reviewer subagent can.",
+          "4c. Launch truth-skeptic or truth-advocate with the subagent tool. Give it only the case ID, ask it to read the case file itself and record truth_peer_review, and tell it to record its review before it runs out of steps. Do NOT call truth_peer_review yourself; only the reviewer subagent can.",
           "5. Compare observed evidence with the prediction and use truth_verdict with claim/confidence/status/falsificationTest. If inconclusive, revise the hypothesis and retest, but still record a verdict reflecting the current evidence.",
           "5b. FOUND requires a prediction check, one replication, and one independent subagent peer review. Human Accept/Override is calibration, not peer review.",
           "6. Report the verdict in chat with evidence refs and how to falsify it.",

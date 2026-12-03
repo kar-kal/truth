@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 REPO_URL="${TRUTH_REPO:-git@github.com:kar-kal/truth.git}"
+# Fallback for machines without SSH keys. It is derived from REPO_URL so that a TRUTH_REPO override never
+# silently installs the upstream plugin instead of the requested one.
+REPO_HTTPS="${TRUTH_REPO_HTTPS:-$(printf '%s' "$REPO_URL" | sed -E 's#^git@([^:/]+):#https://\1/#')}"
 DEST="${TRUTH_HOME:-$HOME/.config/opencode/plugins/truth}"
 CFG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 
@@ -15,7 +18,7 @@ else
   mkdir -p "$(dirname "$DEST")"
   if ! git clone --depth 1 "$REPO_URL" "$DEST"; then
     rm -rf "$DEST"
-    git clone --depth 1 "https://github.com/kar-kal/truth.git" "$DEST"
+    git clone --depth 1 "$REPO_HTTPS" "$DEST"
   fi
 fi
 

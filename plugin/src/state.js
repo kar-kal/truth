@@ -3,10 +3,14 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
 import { renderCase } from "./render.js"
+import { PLUGIN_ID } from "./constants.js"
+import { DEFAULTS } from "./config.js"
 
-const STATE_VERSION = 1
-const LOCK_DIR = join(tmpdir(), "truth-locks")
-const LEASE_MS = 5000
+export const STATE_VERSION = 1
+// Cross-instance lock files live in the OS temp dir, one directory per plugin id.
+const LOCK_DIR = join(tmpdir(), `${PLUGIN_ID}-locks`)
+// Random suffix length of a case id (case-YYYYMMDD-xxxxx): short because people cite ids by hand.
+const ID_RANDOM_LENGTH = 5
 
 export function initialState() {
   return { schemaVersion: STATE_VERSION, cases: {}, streak: 0, badges: [], lastEvent: null }
@@ -41,7 +45,8 @@ export function migrate(value) {
   return state
 }
 
-export function makeDeps(ctx, key) {
+export function makeDeps(ctx, key, config = DEFAULTS) {
+  const { leaseMs, waitMs, pollMs } = config.lock
   let queue = Promise.resolve()
   const load = async () => migrate(await ctx.storage.get(key))
   const save = async (state) => ctx.storage.set(key, { ...state, schemaVersion: STATE_VERSION })
@@ -56,9 +61,9 @@ export function makeDeps(ctx, key) {
     } catch {
       return unavailable
     }
-    const deadline = Date.now() + LEASE_MS
+    const deadline = Date.now() + waitMs
     while (true) {
-      const payload = JSON.stringify({ owner, until: Date.now() + LEASE_MS })
+      const payload = JSON.stringify({ owner, until: Date.now() + leaseMs })
       try {
         const handle = await open(lockPath, "wx")
         try {
@@ -81,7 +86,7 @@ export function makeDeps(ctx, key) {
           continue
         }
         if (Date.now() > deadline) return unavailable
-        await new Promise((resolve) => setTimeout(resolve, 50))
+        await new Promise((resolve) => setTimeout(resolve, pollMs))
       }
     }
   }
@@ -103,12 +108,12 @@ export function makeDeps(ctx, key) {
         const raw = JSON.parse(await readFile(lock.path, "utf8"))
         if (lock.released || raw.owner !== lock.owner) return
         const temp = `${lock.path}.${lock.owner}.tmp`
-        await writeFile(temp, JSON.stringify({ owner: lock.owner, until: Date.now() + LEASE_MS }), "utf8")
+        await writeFile(temp, JSON.stringify({ owner: lock.owner, until: Date.now() + leaseMs }), "utf8")
         await rename(temp, lock.path)
       } catch {
         // best effort: the lease expires naturally if renewal fails
       }
-    }, Math.floor(LEASE_MS / 2))
+    }, Math.floor(leaseMs / 2))
     timer.unref?.()
     return timer
   }
@@ -129,11 +134,15 @@ export function makeDeps(ctx, key) {
     return run
   }
 
+  // Case files live in one directory, built here and nowhere else.
+  const casesDir = () => config.casesDir ?? join(ctx.location.directory, ".opencode", "cases")
+  const caseFile = (id) => join(casesDir(), `${id}.md`)
+
   const writeCase = async (id, record) => {
     try {
-      const dir = join(ctx.location.directory, ".opencode", "cases")
+      const dir = casesDir()
       await mkdir(dir, { recursive: true })
-      const target = join(dir, `${id}.md`)
+      const target = caseFile(id)
       const temp = join(dir, `.${id}.${process.pid}.${Date.now()}.tmp`)
       await writeFile(temp, renderCase(record), "utf8")
       await rename(temp, target)
@@ -148,12 +157,12 @@ export function makeDeps(ctx, key) {
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`
     let id
     do {
-      id = `case-${stamp}-${Math.random().toString(36).slice(2, 7)}`
+      id = `case-${stamp}-${Math.random().toString(36).slice(2, 2 + ID_RANDOM_LENGTH)}`
     } while (state.cases[id])
     return id
   }
 
   const findCase = (state, caseId) => state.cases[caseId]
 
-  return { key, load, save, withLock, writeCase, newId, findCase }
+  return { key, load, save, withLock, writeCase, caseFile, newId, findCase }
 }
