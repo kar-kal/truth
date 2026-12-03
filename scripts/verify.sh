@@ -79,7 +79,6 @@ fi
 COMMANDS=$(opencode api get /api/command)
 echo "$COMMANDS" | grep -q '"name":"case"' || fail "/case command not registered"
 AGENTS=$(opencode api get /api/agent)
-echo "$AGENTS" | grep -q 'truth-investigator' || fail "hidden investigator not registered"
 echo "== registration OK =="
 
 BEFORE=$(mktemp)

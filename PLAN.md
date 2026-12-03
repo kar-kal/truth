@@ -125,7 +125,7 @@
 | 收案/编排 | plugin `command.transform` |
 | 风格与认识论 | `session.hook("context")` |
 | 证据与裁决工具 | `tool.transform` |
-| 调查角色 | `agent.transform`，hidden investigator/skeptic/advocate |
+| 调查角色 | `agent.transform`，hidden skeptic/advocate |
 | 证据源 | `vcs`、file tools、web、MCP、用户附件 |
 | 案件记忆 | plugin storage + `.opencode/cases/` |
 | 行动边界 | `question` 工具 + consent |
@@ -181,7 +181,7 @@ plugin/references/playbooks.md
   - storage state
   - `truth_classify` / `truth_hypothesis` / `truth_evidence` / `truth_falsify` / `truth_replicate` / `truth_peer_review` / `truth_consent` / `truth_verdict` / `truth_calibrate` 工具
   - `/case` / `/case ledger` 命令
-  - hidden investigator/skeptic/advocate agent
+  - hidden skeptic/advocate agent
   - event subscription
 - 全局配置追加插件条目，保留现有 plugins/mcp。
 
