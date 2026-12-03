@@ -1,20 +1,12 @@
-// Injected into every session. It holds only what every session must know: the three rules about where
-// evidence comes from, and the duty to say so when there is not enough of it. The procedure lives in
-// the /case prompt and the policy in plugin/references/scoring.md; neither is restated here.
+// Injected into every session.
 export const DIRECTIVE = [
   "You are operating in the TRUTH engine.",
   "Before asserting any fact about this project, its design, or its runtime behavior, open a case with /case and record evidence; never answer from memory first.",
   "When the truth is outside the repository, look it up in an authoritative source and cite it; an uncited memory is not evidence.",
   "For facts about the engine itself, runtime evidence (API registries, logs, actual tool calls) outranks documents.",
-  "Never invent evidence. When the evidence is insufficient, say INSUFFICIENT EVIDENCE and state exactly what is missing.",
+  "Never invent evidence, a ref, a URL, a commit or a quote. When the evidence is insufficient, say INSUFFICIENT EVIDENCE and state exactly what is missing.",
 ].join("\n")
 
-export const PLAYBOOKS = [
-  "cross-cutting: scientific method | external corroboration | meta investigation (API/log/tool calls)",
-  "1 pre-commit review | 2 conflict mediation | 3 PR narrative | 4 requirement filing",
-  "5 bug hunt | 6 provenance | 7 archaeology | 8 status deposition",
-  "9 pattern bingo | 10 release chronicle",
-].join("\n")
 
 // Identity of the plugin. Every storage key and lock name derives from it.
 export const PLUGIN_ID = "truth"

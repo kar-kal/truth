@@ -24,7 +24,7 @@
 | 源码含 `accessedAt` | 外部证据带访问时间 | `tool-contract.test.js`：tool schemas…；evidence keeps the metadata of external sources |
 | 源码含五个工具名 | 工具已注册 | `tool-contract.test.js`：the engine registers exactly its nine tools… |
 | 源码含 `only independent reviewer subagents may record peer review` | 主模型不能写评议 | `registration.test.js`：the peer-review guard trusts the same definition… |
-| 源码含 `Launch truth-skeptic AND truth-advocate…` | 复审要两位 reviewer | `command.test.js`：/case verify re-opens a case and names both reviewers |
+| 源码含 `Launch truth-skeptic AND truth-advocate…` | 复审要两位 reviewer | `command.test.js`：/case verify re-opens a case and hands it to both reviewers |
 | 源码含 `Human Accept/Override is calibration, not peer review` | 校准不等于评议这条规则存在 | 规则只住 `scoring.md` 的 FOUND 定义；`prompt-lint.test.js`：a rule lives in at most one model-facing source |
 | 源码含 `text.startsWith("verify ")` | `/case verify` 存在 | `grammar.test.js`：verify takes exactly one well-formed case id；`command.test.js`：/case verify re-opens a case and hands it to both reviewers |
 | 源码含 `text.startsWith("act ")` | `/case act` 存在 | `grammar.test.js`：act takes a case id…；`registration.test.js`：consent tokens… |

@@ -7,7 +7,7 @@ export async function registerAgents(ctx, config) {
         agent.description = role.description
         agent.mode = "subagent"
         agent.hidden = true
-        // null leaves the platform default in place; the built-in subagents declare no budget either.
+        // null leaves the platform default in place.
         if (config.reviewerSteps !== null) agent.steps = config.reviewerSteps
         agent.system = role.system
         agent.permissions = REVIEWER_PERMISSIONS.map((rule) => ({ ...rule }))

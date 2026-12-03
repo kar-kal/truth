@@ -90,25 +90,27 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 状态带 `schemaVersion: 1`，`migrate()` 归一化旧/残缺状态。
 - `withLock()` 串行化写入；`acquireAdvisory()` 用独占创建的锁文件做跨实例 advisory lock，`renewLease()` 在长操作中续租；`writeCase()` 用临时文件 + `rename()` 原子写，失败只记 warning。
 - `newId()` 同时在账本与磁盘上查重，避免撞号覆盖。
-- `truth_verdict` 在工具层强制 `FOUND` 门槛：缺预测检验、独立复现或独立同行评议时自动降级为 `PROBABLE`，并记录 `downgradedFrom` / `missing`。
+- `truth_verdict` 在工具层强制 `FOUND` 门槛：证据、预测、复现、同行评议缺任何一项（只查条数，不查内容与独立性）时降为 `PROBABLE`，并记录 `downgradedFrom` / `missing`；无证据的 `FOUND` 或 `PROBABLE` 降为 `INSUFFICIENT`。
+- 规则书里尚未强制的部分：反证环节、复现的独立性、置信度下限；零证据的 `CONTESTED` 也不会被降级。见 `REFACTOR-PLAN.md` 的 AD-4。
 - `truth_peer_review` 只接受 reviewer 子代理（`context.agent`），其他调用直接拒绝。
 - reviewer 身份只能调用 `truth_peer_review`；它调用任何其他 `truth_*` 写工具都会在工具层被拒绝。
 - `/case` 的保留字（`ledger`、`rules`、`verify`、`act`）用错时只打印用法，不会误开案件；拼错的保留字（如 `verfy`）是普通文本，会开案。`open` 只有紧接另一个保留字时才是转义入口（`/case open verify …`），其余情况下是普通的任务词。空输入与裸案件号不会开案。
 - `truth_calibrate` 要求已有 verdict；`truth_consent` 要求非空 action。
 - 外部行动由 `/case act` 生成一次性 consent token；`truth_consent` 必须提供匹配的 token 与 action，否则拒绝。
-- `truth_verdict` 同时把「无证据的 PROBABLE」降级为 `INSUFFICIENT`。
+- 事件写入隔离在 `truth:events:*`，不写进账本；注册返回 disposable，cleanup 时释放。
 - streak 只在接受裁决且该案没有已批准的外部行动时 +1；Override 归零。
 
 ## 规则只住一处
 
-模型读到的文本各有分工，一条规则只在其中一个来源出现，由 `plugin/test/prompt-lint.test.js` 守住：
+模型读到的文本各有分工。`plugin/test/prompt-lint.test.js` 检查的是：清单里的规则最多出现在一个来源中；任何两个来源之间没有内容词重合过半的句子；提示里没有步骤预算、没有对工具层守卫的复述、没有让模型再去开案的指令。它挡不住措辞完全改写的副本。
 
 | 来源 | 放什么 |
 | --- | --- |
-| 会话指令（`plugin/src/constants.js` 的 `DIRECTIVE`，注入每个会话） | 证据从哪来的三条规则，以及证据不足时必须明说 |
+| 会话指令（`plugin/src/constants.js` 的 `DIRECTIVE`，注入每个会话） | 证据从哪来的三条规则，证据不足时必须明说，不得编造 |
 | `/case` 提示（`plugin/src/commands.js`） | 程序：按什么顺序、用哪个工具 |
-| 规则书（`plugin/references/scoring.md`） | 策略：证据分级、每种裁决状态的要求、置信度 |
-| reviewer 提示（`plugin/src/roles.js`） | 角色的目的与交回什么 |
+| 规则书（`plugin/references/scoring.md`） | 策略：证据分级、真相类型、每种裁决状态的要求、外部行动的同意、置信度 |
+| 剧本（`plugin/references/playbooks.md`） | 十个调查模板 |
+| reviewer 提示（`plugin/src/roles.js`） | 角色的目的、交回什么、不得改动什么 |
 
 ## 风格
 

@@ -1,20 +1,20 @@
 # Shared helpers for the runtime verification scripts. Source it from a scenario script; never run it.
 #
-#   TRUTH_TIMEOUT_S    wall-clock limit for one wait (default 300: a verdict from a real model takes
-#                      one to four minutes, five leaves room for a slow one)
-#   TRUTH_POLL_S       seconds between two re-checks (default 5: case files change once per tool
-#                      call, and polling faster only adds load)
-#   TRUTH_CALL_LIMIT_S limit for one call to the OpenCode CLI (default 60: a round trip to the
-#                      local server takes seconds, a minute means it is stuck)
+#   TRUTH_TIMEOUT_S    wall-clock limit for one wait (default 300, an estimate: a verdict from a real
+#                      model is expected to take a few minutes; not measured)
+#   TRUTH_POLL_S       seconds between two re-checks (default 5, an estimate)
+#   TRUTH_CALL_LIMIT_S limit for one call to the OpenCode CLI (default 60, an estimate)
 #   TRUTH_BASE         the repository the scenarios investigate (default: the repository holding this file)
 #
-# What is bounded, exactly: every wait ends after TRUTH_TIMEOUT_S of wall-clock time, and every call
-# to the OpenCode CLI runs under TRUTH_CALL_LIMIT_S. The file scans inside the checks (find, grep,
-# ls, python3) are not separately bounded. Every session a script creates is removed when the script
-# exits (with session.remove; the V2 API has no session.delete), and a failed cleanup is reported,
-# never hidden. The one exception is a session whose id the script could not read: the script then
-# fails and says so. Written for POSIX sh; the extensions used are find -maxdepth, grep -m1, mktemp
-# and date +%s.
+# What is bounded, exactly: a wait gives up once TRUTH_TIMEOUT_S of wall-clock time has passed, so it
+# ends at most one check and one poll later; every call to the OpenCode CLI, inside a check or not,
+# runs under TRUTH_CALL_LIMIT_S. The file scans inside the checks (find, grep, ls, python3) are not
+# separately bounded. Every session a script creates is removed when the script exits (with
+# session.remove; the V2 API has no session.delete), and a failed cleanup is reported, never hidden.
+# Two windows remain: a session whose id the script could not read (the script then fails and says
+# so), and a signal that arrives while the session is being created (the script then says that a
+# session may exist and must be removed by hand). Written for POSIX sh; the extensions used are
+# find -maxdepth, mktemp and date +%s.
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -59,13 +59,19 @@ remove_session() {
 start_scenario() {
   require_server
   # Under set -eu, which every scenario runs, no failing call may end the script before its message.
-  MODEL=$(api session.get --param sessionID="$OPENCODE_SESSION_ID" 2>/dev/null \
-    | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["model"], separators=(",",":")))' 2>/dev/null || true)
-  [ -n "$MODEL" ] || fail "could not read the model of the calling session"
-  PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"location":{"directory":sys.argv[1]},"model":json.loads(sys.argv[2])}, separators=(",",":")))' "$TRUTH_BASE" "$MODEL")
-  REPLY=$(api post /api/session --data "$PAYLOAD" 2>/dev/null || true)
-  SESSION=$(printf '%s' "$REPLY" | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])' 2>/dev/null || true)
-  [ -n "$SESSION" ] || fail "could not read the id of the session the server was asked to create; if one exists, remove it by hand (opencode session list). Reply: ${REPLY:-<empty>}"
+  # Each CLI call's stderr is kept, so that the message can say what went wrong.
+  ERR=$(mktemp)
+  MODEL=$(api session.get --param sessionID="$OPENCODE_SESSION_ID" 2>"$ERR" \
+    | python3 -c 'import sys,json; print(json.dumps(json.load(sys.stdin)["data"]["model"], separators=(",",":")))' 2>>"$ERR" || true)
+  [ -n "$MODEL" ] || fail "could not read the model of the calling session: $(cat "$ERR")"
+  PAYLOAD=$(python3 -c 'import json,sys; print(json.dumps({"location":{"directory":sys.argv[1]},"model":json.loads(sys.argv[2])}, separators=(",",":")))' "$TRUTH_BASE" "$MODEL" 2>>"$ERR" || true)
+  [ -n "$PAYLOAD" ] || fail "could not build the session request: $(cat "$ERR")"
+  # From here on a session may come to exist: a signal must leave a trace instead of exiting silently.
+  trap 'rm -f "$ERR"; echo "WARNING: interrupted while creating a session; if one exists, remove it by hand (opencode session list)" >&2; exit 130' INT TERM
+  REPLY=$(api post /api/session --data "$PAYLOAD" 2>"$ERR" || true)
+  SESSION=$(printf '%s' "$REPLY" | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])' 2>>"$ERR" || true)
+  [ -n "$SESSION" ] || fail "could not read the id of the session the server was asked to create; if one exists, remove it by hand (opencode session list). Reply: ${REPLY:-<empty>}. Error: $(cat "$ERR")"
+  rm -f "$ERR"
   # The cleanup is armed as soon as the id is known.
   trap 'remove_session "$SESSION"; rm -f "${SNAPSHOT:-}"' EXIT
   trap 'exit 130' INT TERM

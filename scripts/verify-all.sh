@@ -1,5 +1,5 @@
 #!/bin/sh
-# The full local matrix: static and behavior tests, then every runtime scenario. Needs a live session.
+# The full local matrix: static and behavior tests, then the seven runtime scenarios. Needs a live session.
 # Every wait inside a scenario ends after TRUTH_TIMEOUT_S of wall-clock time, and every call to the
 # OpenCode CLI runs under its own limit (see scripts/lib.sh). Each scenario removes the session it created.
 set -eu

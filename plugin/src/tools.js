@@ -199,7 +199,7 @@ export async function registerTools(ctx, deps) {
 
     editor.add({
       name: "truth_verdict",
-      description: "Record an evidence-backed verdict for a case. FOUND requires evidence, prediction, replication and independent peer review.",
+      description: "Record a verdict for a case. A status the ledger cannot back is downgraded, and the reason is returned.",
       input: {
         type: "object",
         properties: {

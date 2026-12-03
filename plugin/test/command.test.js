@@ -6,7 +6,7 @@ import { escaped, makeHarness, openCase } from "./helpers/harness.js"
 
 // Expected values are spelled out as literals on purpose: they are the contract with case files,
 // scripts and people, so a renamed constant must fail here instead of silently passing.
-test("a new case opens as unknown and the investigation prompt is a procedure", async (t) => {
+test("a new case opens as unknown and the investigation prompt is a complete procedure", async (t) => {
   const h = await makeHarness(t)
   const caseId = await openCase(h, "why did the build break?")
   const record = (await h.deps.load()).cases[caseId]
@@ -17,17 +17,20 @@ test("a new case opens as unknown and the investigation prompt is a procedure", 
   assert.match(prompt, new RegExp(`^CASE ${caseId}$`, "m"))
   assert.match(prompt, /^QUESTION: why did the build break\?$/m)
   const rules = RULE_FILES.map((file) => escaped(join(RULES_DIR, file)))
-  assert.match(prompt, new RegExp(`^1\\. Read the rulebook, ${rules[0]}\\. If one of the playbooks in ${rules[1]} fits the truthType and the evidence sources, follow it\\.$`, "m"))
-  // One procedure, in order, with one tool per step.
-  const order = ["truth_classify", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth-skeptic or truth-advocate", "truth_verdict"]
+  assert.match(prompt, new RegExp(`^1\\. Read the rulebook, ${rules[0]}, and the playbooks, ${rules[1]}\\.$`, "m"))
+  // In order, one tool per step; classification comes before a playbook is chosen.
+  const order = ["truth_classify", "If a playbook fits", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth-skeptic or truth-advocate", "truth_verdict"]
   const positions = order.map((needle) => {
     const at = prompt.indexOf(needle)
     assert.ok(at >= 0, `the prompt should name ${needle}`)
     return at
   })
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
-  assert.match(prompt, /^7\. Have truth-skeptic or truth-advocate review the case; pass it only the case ID\.$/m)
-  assert.match(prompt, /^9\. Report the verdict with its evidence refs and how to falsify it\.$/m)
+  assert.match(prompt, /^4\. Record a testable hypothesis, an IF-THEN prediction and a read-only test design \(controls, uncertainty, alternative hypotheses\) with truth_hypothesis\.$/m)
+  assert.match(prompt, /^7\. Verify by a second, independent path and record it with truth_replicate\.$/m)
+  assert.match(prompt, new RegExp(`^8\\. Have truth-skeptic or truth-advocate review the case: give it the case ID and the case file, ${escaped(h.deps.caseFile(caseId))}\\.$`, "m"))
+  assert.match(prompt, /^9\. Compare the evidence with the prediction and record the verdict with truth_verdict/m)
+  assert.match(prompt, /^10\. Report the verdict with its evidence refs and how to falsify it\. If the case calls for an external action, name it in the report; it is performed only through \/case act with the human's approval\.$/m)
   assert.match(prompt, /^Style: professional substance, detective delivery\.$/m)
 })
 
@@ -38,7 +41,7 @@ test("/case verify re-opens a case and hands it to both reviewers", async (t) =>
   const prompt = h.prompts.at(-1)
   assert.match(prompt, new RegExp(`^REVERIFY CASE ${caseId}$`, "m"))
   assert.match(prompt, new RegExp(`^CASE FILE: ${escaped(h.deps.caseFile(caseId))}$`, "m"))
-  assert.match(prompt, /^2\. Have truth-skeptic AND truth-advocate review it; pass each only the case ID\.$/m)
+  assert.match(prompt, /^2\. Have truth-skeptic AND truth-advocate review the case: give each the case ID and the case file path\.$/m)
   assert.match(prompt, /^Calibration is the human's; leave it unchanged\.$/m)
 })
 
@@ -91,6 +94,7 @@ test("/case act states the one prohibition and leaves the guard to the tool", as
   assert.match(prompt, /^ACTION: push the branch$/m)
   assert.match(prompt, /^CONSENT TOKEN: [0-9a-f]{64}$/m)
   assert.match(prompt, /Do not perform it before the human says Yes\./)
+  assert.match(prompt, /the exact ACTION/)
   assert.doesNotMatch(prompt, /rejected by the tool|strictly/, "a guard the tool enforces is not restated")
 })
 

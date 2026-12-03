@@ -1,7 +1,6 @@
 # Scoring and Verdict Rules
 
-The policy of the engine, and the only place it lives. The session directive carries the rules about
-where evidence comes from; the `/case` prompt carries the procedure that applies this policy.
+The policy of the engine.
 
 ## Evidence tiers
 
@@ -14,21 +13,31 @@ where evidence comes from; the `/case` prompt carries the procedure that applies
 
 Only evidence with `source` + `ref` + `claim` enters a verdict.
 
-## Truth types and evidence
+## Truth types
+
+A case opens as `unknown`. Its truthType is decided from the question and the evidence, never assumed, and is reclassified when the evidence changes the nature of the question.
 
 - `factual` / `causal`: prefer L1/L2; L4 is only a lead.
 - `normative` / `generative`: L4 defines the goal; L1/L2 test feasibility and constraints.
 - `predictive`: require at least two independent signals and state uncertainty.
 - `operational`: L1 runtime state is authoritative.
 
+## Scientific method
+
+A strong verdict on a `factual`, `causal` or `predictive` case rests on a recorded hypothesis with an IF-THEN prediction and a read-only test design, evidence compared against that prediction, at least one replication by an independent path, and a peer review by an independent reviewer subagent (`truth-skeptic` or `truth-advocate`).
+
 ## What each verdict status means
 
-- `INSUFFICIENT`: the evidence itself is missing; state exactly what is missing.
+- `INSUFFICIENT`: the evidence needed is missing.
 - `CONTESTED`: a counterexample survives unresolved.
 - `PROBABLE`: evidence supports the claim but some refs are weak or indirect.
-- `FOUND`: direct evidence supports the claim and counterexamples were considered. It needs valid evidence, a recorded prediction, one replication, and a peer review by an independent reviewer subagent (`truth-skeptic` or `truth-advocate`); a human's calibration is not a peer review.
+- `FOUND`: direct evidence supports the claim and counterexamples were considered. It needs valid evidence, a recorded prediction, one independent replication, and a peer review by an independent reviewer subagent; a human's calibration is not a peer review.
 
-Enforced by the tool layer today: the four needs of `FOUND`, and "no evidence → `INSUFFICIENT`". Not yet enforced: the counterexample requirement and the confidence floor (see `REFACTOR-PLAN.md`, AD-4).
+Which of these the tool layer enforces is listed in README.md, under 工程化保障.
+
+## External actions
+
+A case may conclude that an external action is needed. The action is not part of the verdict. An external action is performed only with the human's explicit approval, obtained through `/case act` and recorded with `truth_consent`.
 
 ## Confidence
 
@@ -43,11 +52,7 @@ Activate external search when the claim depends on information outside the repos
 library or API behavior, external system state, standards, versions, release dates, recent events,
 or any claim the repo alone cannot decide.
 
-- Use authoritative sources; record URL, `accessedAt`, and version/date when available.
+- Record the URL, `accessedAt`, and version/date of each external source.
 - For external factual claims with confidence above 0.85, require one L2 source or two independent L3 sources.
 - Search for contradicting evidence too, not only confirmation.
-- When the question is about the engine itself, runtime evidence outranks documents: API registries, logs, and actual session tool calls. A registered tool is not a used one; inspect the calls.
-
-## Honesty
-
-Never invent a ref, a URL, a commit, or a quote.
+- Runtime evidence about the engine is found at the registries `/api/skill`, `/api/command`, `/api/agent`, in `opencode.log`, and in the session's actual tool calls; a registered tool is not a used one.

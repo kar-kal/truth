@@ -49,13 +49,14 @@ export async function registerCommand(ctx, deps, config) {
 
         if (parsed.kind === "verify") {
           if (!findCase(state, parsed.caseId)) return say(`Unknown case: ${parsed.caseId}`)
+          const caseFile = deps.caseFile(parsed.caseId)
           const prompt = [
             `REVERIFY CASE ${parsed.caseId}`,
-            `CASE FILE: ${deps.caseFile(parsed.caseId)}`,
+            `CASE FILE: ${caseFile}`,
             "",
             "Re-verify this case independently.",
             "1. Read the case file and its evidence.",
-            `2. Have ${REVIEWER_IDS.join(" AND ")} review it; pass each only the case ID.`,
+            `2. Have ${REVIEWER_IDS.join(" AND ")} review the case: give each the case ID and the case file path.`,
             "3. Compare their reviews with the existing verdict.",
             "4. If they overturn it, record a CONTESTED verdict with truth_verdict and explain. If they support it, say so. If the case has no verdict yet, record one after the reviews.",
             "Calibration is the human's; leave it unchanged.",
@@ -83,7 +84,7 @@ export async function registerCommand(ctx, deps, config) {
             "",
             "This action may change external state. Do not perform it before the human says Yes.",
             "1. Ask the human with the question tool: 'Approve this action? Yes / Edit / Cancel'.",
-            "2. Yes: perform the action, then record it with truth_consent (caseId, this ACTION, this CONSENT TOKEN, decision approve).",
+            "2. Yes: perform the action, then record it with truth_consent (caseId, the exact ACTION, the CONSENT TOKEN, decision approve).",
             "3. Edit: revise the action and rerun /case act for a new token, then ask again. Cancel: record decision reject with truth_consent and stop.",
           ].join("\n")
           return send(prompt)
@@ -113,6 +114,7 @@ export async function registerCommand(ctx, deps, config) {
           await deps.save(s)
           return { id, record }
         })
+        const caseFile = deps.caseFile(id)
         const writeWarning = await writeCase(id, record)
 
         const prompt = [
@@ -121,15 +123,16 @@ export async function registerCommand(ctx, deps, config) {
           `QUESTION: ${record.question}`,
           "",
           "Investigate this case in this order:",
-          `1. Read the rulebook, ${rulebook}. If one of the playbooks in ${playbooks} fits the truthType and the evidence sources, follow it.`,
+          `1. Read the rulebook, ${rulebook}, and the playbooks, ${playbooks}.`,
           "2. Classify the truthType from the question and record it with truth_classify.",
-          "3. Record a testable hypothesis and an IF-THEN prediction with truth_hypothesis.",
-          "4. Gather evidence with read-only tools and record each item with truth_evidence (source, ref, claim; accessedAt for external sources).",
-          "5. Try to falsify the claim and record the attempt with truth_falsify.",
-          "6. Verify by a second path and record it with truth_replicate.",
-          `7. Have ${REVIEWER_IDS.join(" or ")} review the case; pass it only the case ID.`,
-          "8. Record the verdict with truth_verdict (claim, confidence, status, falsificationTest). If the evidence is inconclusive, revise the hypothesis and test again; then record the verdict the evidence supports.",
-          "9. Report the verdict with its evidence refs and how to falsify it.",
+          "3. If a playbook fits the truthType and the question, follow its evidence and verdict form.",
+          "4. Record a testable hypothesis, an IF-THEN prediction and a read-only test design (controls, uncertainty, alternative hypotheses) with truth_hypothesis.",
+          "5. Gather evidence with read-only tools and record each item with truth_evidence (source, ref, claim; accessedAt for external sources).",
+          "6. Try to falsify the claim and record the attempt with truth_falsify.",
+          "7. Verify by a second, independent path and record it with truth_replicate.",
+          `8. Have ${REVIEWER_IDS.join(" or ")} review the case: give it the case ID and the case file, ${caseFile}.`,
+          "9. Compare the evidence with the prediction and record the verdict with truth_verdict (claim, confidence, status, falsificationTest). If the evidence is inconclusive, revise the hypothesis and test again; then record the verdict the evidence supports.",
+          "10. Report the verdict with its evidence refs and how to falsify it. If the case calls for an external action, name it in the report; it is performed only through /case act with the human's approval.",
           "Style: professional substance, detective delivery.",
         ].join("\n")
 

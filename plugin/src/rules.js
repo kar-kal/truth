@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { DIRECTIVE, PLAYBOOKS } from "./constants.js"
+import { DIRECTIVE } from "./constants.js"
 
 export const RULES_DIR = fileURLToPath(new URL("../references/", import.meta.url))
 export const RULE_FILES = Object.freeze(["scoring.md", "playbooks.md"])
@@ -13,14 +13,7 @@ export async function readRules(dir = RULES_DIR) {
     const label = (file) => `=== ${file} ===`
     return ["TRUTH RULES", DIRECTIVE, "", label(RULE_FILES[0]), scoring, label(RULE_FILES[1]), playbooks].join("\n")
   } catch (error) {
-    return [
-      "TRUTH RULES (fallback)",
-      DIRECTIVE,
-      "",
-      "PLAYBOOKS",
-      PLAYBOOKS,
-      "",
-      `Rule files unavailable: ${error?.message ?? String(error)}`,
-    ].join("\n")
+    // No substitute text: a missing rulebook is a packaging fault, and saying so beats a summary.
+    return ["TRUTH RULES (fallback)", DIRECTIVE, "", `Rule files unavailable: ${error?.message ?? String(error)}`].join("\n")
   }
 }

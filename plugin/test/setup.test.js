@@ -52,7 +52,6 @@ async function platform(t, { options, projectId = "project-test" } = {}) {
         return { dispose: () => disposed.push("command") }
       },
     },
-    vcs: { get: async () => ({}) },
     event: {
       // The real subscribe returns an async iterable synchronously; for-await does not await a Promise operand.
       subscribe: ({ signal }) => {

@@ -53,7 +53,6 @@ export async function makePlatform(t, { options, directory, project } = {}) {
       synthetic: async (message) => { synthetic.push(message.text) },
       prompt: async (message) => { prompts.push(message.text) },
     },
-    vcs: { get: async () => ({ branch: { current: "main" } }) },
   }
   return { ctx, store, synthetic, prompts, hooks, agents, tools, command: shell }
 }

@@ -167,7 +167,7 @@ plugin/references/scoring.md
 plugin/references/playbooks.md
 ```
 
-定义：什么算证据、怎么打分、怎么反证、怎么表达。
+定义：什么算证据、怎么打分、怎么反证。
 
 ## 9. 实施阶段
 

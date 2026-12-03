@@ -1,7 +1,6 @@
 # Investigation Playbooks
 
-Templates the `/case` procedure applies when one fits the truthType and the evidence sources. Policy
-lives in `scoring.md`; the rules about where evidence comes from live in the session directive.
+Templates the `/case` procedure applies when one fits the truthType and the question.
 
 ## 1. Pre-commit review
 Truth: can this be submitted?
