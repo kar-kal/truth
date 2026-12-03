@@ -77,10 +77,10 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 插件：`plugin/`（项目内；无 npm 依赖，`Plugin.define` 用本地 shim）
 - 插件模块：`plugin/src/{index,constants,config,roles,grammar,guards,state,render,rules,agents,tools,commands}.js`
 - 规则书：`plugin/references/`（外部核验与元调查也在其中）
-- 案件档案：`.opencode/cases/`，由 `/case` 在运行时产生。本仓库用 `.gitignore` 忽略整个目录（2026-12-04，owner 决定）：2026-12-03 积累的 52 份验证用案卷已从仓库删除，git 历史里仍有；要保留某份案卷就 `git add -f`。本机 `.opencode/cases/archive/` 里的未裁决 smoke 案卷从未入库
+- 案件档案：`.opencode/cases/`，由 `/case` 在运行时产生。本仓库用 `.gitignore` 忽略整个目录（2026-12-04，owner 决定）：2026-12-03 积累的 52 份验证用案卷已从仓库删除，git 历史里仍有；要保留某份案卷就 `git add -f`。本机归档的 14 份未裁决 smoke 案卷已于 2026-12-04 按 owner 决定删除
 - 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。它不再含字符串断言：原先 43 条断言各自的替代测试见 `scripts/MAPPING.md`
 - 测试：`plugin/test/*.test.js`——纯函数、命令语法、配置校验、锁、插件装配、用假 ctx 的注册契约、仓库 lint、脚本库、安装脚本（`npm test --prefix plugin`）
-- CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）。截至 2026-12-04，GitHub 因账户账单问题从未启动过这个 job，CI 没有任何一次通过的运行记录
+- CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）。2026-12-04 仓库公开之前，账户账单问题使 job 从未启动（7 次全部失败）；公开后的第一次推送即通过（run 47171885260）
 - 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再依次跑 7 个运行时场景。每个场景受 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，并在退出时删除自己创建的会话。PLAN §10 记录旧版脚本的全矩阵于 2026-12-03 通过；脚本改为共享库版本之后尚未重跑
 - 运行时场景（都需要当前会话与模型，共用 `scripts/lib.sh`，轮询间隔 `TRUTH_POLL_S` 默认 5 秒）：`verify-model.sh`（一句话问题到达裁决）、`verify-meta.sh`（关于引擎自身的问题用运行时证据回答）、`verify-science.sh`（先分类再取证）、`verify-scientific.sh`（假设、预测、对照、复现、同行评议）、`verify-smoke.sh`（`/case` 端到端建案）、`verify-reverify.sh`（`/case verify` 写入两位 reviewer 的评议；默认复审最近一份已裁决案件，可用 `TRUTH_REVERIFY_CASE` 指定）、`verify-external.sh`（web 来源与 accessedAt）；另有不在全矩阵里的 `verify-architecture.sh`
 
