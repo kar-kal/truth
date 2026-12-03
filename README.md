@@ -13,9 +13,13 @@
 
 ## 安装
 
-仅需 GitHub，无需 npm：
+仅需 GitHub，无需 npm。仓库是公开的，不需要登录：
 
-私有仓库需先登录 GitHub（`gh auth login`）：
+```sh
+curl -fsSL https://raw.githubusercontent.com/kar-kal/truth/main/install.sh | sh
+```
+
+也可以用 `gh`（经由 GitHub 认证的通道）：
 
 ```sh
 gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/install.sh | sh
