@@ -73,7 +73,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 插件：`plugin/`（项目内；无 npm 依赖，`Plugin.define` 用本地 shim）
 - 插件模块：`plugin/src/{index,constants,config,roles,grammar,guards,state,render,rules,agents,tools,commands}.js`
 - 规则书：`plugin/references/`（外部核验与元调查也在其中）
-- 案件档案：`.opencode/cases/`（51 份已裁决案件；13 份未裁决的 smoke-test 案件归档在 `.opencode/cases/archive/`，可 `mv` 还原）
+- 案件档案：`.opencode/cases/`，由 `/case` 在运行时产生，是否入库由项目自己决定。2026-12-03 积累的 52 份验证用案卷已于 2026-12-04 按 owner 决定从仓库删除（git 历史里仍有）。本机的 `.opencode/cases/archive/`（未裁决的 smoke 案卷）被 `.gitignore` 忽略，从未入库
 - 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。它不再含字符串断言：原先 43 条断言各自的替代测试见 `scripts/MAPPING.md`
 - 测试：`plugin/test/*.test.js`——纯函数、命令语法、配置校验、锁、插件装配、用假 ctx 的注册契约、仓库 lint、脚本库、安装脚本（`npm test --prefix plugin`）
 - CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）。截至 2026-12-04，GitHub 因账户账单问题从未启动过这个 job，CI 没有任何一次通过的运行记录

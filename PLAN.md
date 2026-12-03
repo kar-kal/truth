@@ -221,6 +221,7 @@ plugin/references/playbooks.md
 - 原 `verify.sh` 的 43 条字符串断言已于 2026-12-04 经 owner 批准由行为测试取代，逐条对应关系见 `scripts/MAPPING.md`；原有 11 项单元测试保持不变
 - 所有验证脚本从脚本位置推导仓库根目录；运行时场景受 `TRUTH_TIMEOUT_S` 约束并清理自己创建的会话
 - 2026-12-03 旧版脚本的全矩阵曾通过；最终改动后只完成静态/单测与最小 `/case` smoke（`case-20261204-mplag`），未重跑全矩阵；共享库版本的运行时场景尚未重跑；未裁决 smoke 案件移入 `.opencode/cases/archive/`（可逆）
+- 2026-12-04：按 owner 决定，52 份 2026-12-03 的验证用案卷与 `scripts/tui-smoke.py` 已从仓库删除（git 历史保留），残留的 `plugin/node_modules` 已从磁盘删除；`main` 已快进，包含配置整理与行为测试的提交
 
 ## 11. 回滚
 
