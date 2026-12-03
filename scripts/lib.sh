@@ -4,7 +4,8 @@
 #   TRUTH_POLL_S     seconds between two re-checks (default 5)
 #   TRUTH_BASE       the repository the scenarios investigate (default: the repository holding this file)
 #
-# Nothing in here polls forever, and every session a script creates is deleted when the script exits.
+# Nothing in here polls forever, and every session a script creates is deleted when the script exits
+# (with session.remove; the V2 API has no session.delete, and a failed cleanup is reported, not hidden).
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -30,9 +31,16 @@ start_scenario() {
   SESSION=$(opencode api post /api/session --data "$PAYLOAD" | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["id"])')
   SNAPSHOT=$(mktemp)
   case_ids > "$SNAPSHOT"
-  trap 'opencode api session.delete --param sessionID="$SESSION" >/dev/null 2>&1 || true; rm -f "$SNAPSHOT"' EXIT
+  trap 'remove_session "$SESSION"; rm -f "$SNAPSHOT"' EXIT
   trap 'exit 130' INT TERM
   echo "scenario=$1 model=$MODEL session=$SESSION"
+}
+
+# remove_session SESSION: delete a session this script created. A failure is reported, never hidden.
+remove_session() {
+  if ! opencode api session.remove --param sessionID="$1" >/dev/null 2>&1; then
+    echo "WARNING: could not remove session $1; delete it with: opencode session delete $1" >&2
+  fi
 }
 
 # run_case SESSION TEXT: ask a session to run /case with TEXT.

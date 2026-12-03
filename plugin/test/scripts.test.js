@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
@@ -70,4 +70,47 @@ test("a script without a live session refuses to start a scenario instead of han
     withLib(t, base, { OPENCODE_SESSION_ID: "" }, `start_scenario model`),
     (error) => error.code === 1 && /FAIL: not inside an OpenCode session/.test(error.stderr),
   )
+})
+
+// A fake `opencode` CLI: it records what it is asked to do and answers the few calls a scenario makes.
+async function fakeCli(t, { removeFails = false } = {}) {
+  const dir = await scratch(t)
+  const log = join(dir, "opencode.log")
+  await mkdir(join(dir, "bin"))
+  await writeFile(
+    join(dir, "bin", "opencode"),
+    [
+      "#!/bin/sh",
+      `echo "$*" >> "${log}"`,
+      'case "$1 $2" in',
+      '  "api get") exit 0 ;;',
+      '  "api session.get") printf \'{"data":{"model":{"providerID":"p","id":"m"}}}\\n\' ;;',
+      '  "api post") printf \'{"data":{"id":"ses_fake"}}\\n\' ;;',
+      `  "api session.remove") exit ${removeFails ? 1 : 0} ;;`,
+      "  *) exit 0 ;;",
+      "esac",
+    ].join("\n"),
+    { mode: 0o755 },
+  )
+  return { bin: join(dir, "bin"), log }
+}
+
+const startProbe = (cli, base) =>
+  run("sh", ["-c", `. "${lib}"; start_scenario probe`], {
+    env: { PATH: `${cli.bin}:${process.env.PATH}`, TMPDIR: process.env.TMPDIR, TRUTH_BASE: base, OPENCODE_SESSION_ID: "ses_caller" },
+  })
+
+test("a scenario deletes the session it created, with an operation that exists", async (t) => {
+  const cli = await fakeCli(t)
+  const { stdout } = await startProbe(cli, await scratch(t))
+  assert.match(stdout, /session=ses_fake/)
+  const calls = (await readFile(cli.log, "utf8")).trim().split("\n")
+  assert.ok(calls.some((call) => call === "api session.remove --param sessionID=ses_fake"), calls.join("\n"))
+  assert.ok(!calls.some((call) => call.includes("session.delete")), "session.delete does not exist in the V2 API")
+})
+
+test("a failed cleanup is reported instead of hidden", async (t) => {
+  const cli = await fakeCli(t, { removeFails: true })
+  const { stderr } = await startProbe(cli, await scratch(t))
+  assert.match(stderr, /WARNING: could not remove session ses_fake; delete it with: opencode session delete ses_fake/)
 })

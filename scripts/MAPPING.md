@@ -48,3 +48,5 @@
 新增加、旧断言里没有的行为测试：`grammar.test.js`（保留字用错不会误开案件）、`setup.test.js` 的装配与选项接线、`config.test.js`、`roles.test.js`、`scripts.test.js`（等待会超时、会话会被清理）、`install.test.js`。
 
 运行时场景脚本（`scripts/verify-*.sh`）各自对案件内容的断言（例如 `verify-scientific.sh` 要求出现假设、预测、复现与同行评议）**原样保留**；本次只改了它们的公共部分：轮询间隔与超时是参数（`TRUTH_POLL_S`、`TRUTH_TIMEOUT_S`），退出时删除自己创建的会话，`verify-reverify.sh` 不再写死案件号。
+
+关于会话清理的一处更正：旧 `verify-model.sh` 调用的 `opencode api session.delete` 在 V2 API 里并不存在（规范里是 `DELETE /api/session/{sessionID}`，操作名 `session.remove`），失败又被 `|| true` 吞掉，所以旧脚本实际上一个会话也没清理过。`lib.sh` 改用 `session.remove`，清理失败会打印警告；`scripts.test.js` 用一个假的 `opencode` 命令钉住了这两点。
