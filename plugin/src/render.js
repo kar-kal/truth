@@ -1,3 +1,5 @@
+import { CASE_STATUS, UNKNOWN_TRUTH_TYPE } from "./constants.js"
+
 export function evidenceLine(e) {
   const tail = [e.accessedAt ? `accessed=${e.accessedAt}` : "", e.version ? `version=${e.version}` : ""].filter(Boolean).join(" ")
   return `- ${e.source} · ${e.ref} · ${e.claim}${tail ? ` · ${tail}` : ""}`
@@ -42,8 +44,8 @@ alternatives: ${record.scientific.alternatives ?? "none"}`
     `# ${record.id}`,
     "",
     `question: ${record.question}`,
-    `truthType: ${record.truthType ?? "unknown"}`,
-    `status: ${record.status ?? "open"}`,
+    `truthType: ${record.truthType ?? UNKNOWN_TRUTH_TYPE}`,
+    `status: ${record.status ?? CASE_STATUS.OPEN}`,
     `createdAt: ${record.createdAt ?? ""}`,
     "",
     "## Evidence",

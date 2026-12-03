@@ -199,9 +199,9 @@ plugin/references/playbooks.md
 - calibration / streak / badge / unlock
 
 ### 阶段 4：验证与交付
-- `scripts/verify.sh`（静态/注册/案件创建）与 `scripts/verify-all.sh`（当前会话模型全流程矩阵）
-- `plugin/test/unit.test.js` 单元测试（`npm test --prefix plugin`）
-- `.github/workflows/verify.yml` CI（push/PR 跑单测与静态检查）
+- `scripts/verify.sh`（每个模块与脚本的语法检查 + 全部测试，不需要会话）与 `scripts/verify-all.sh`（运行时场景矩阵；场景共用 `scripts/lib.sh`，受 `TRUTH_TIMEOUT_S` 约束并清理自己创建的会话）
+- `plugin/test/*.test.js`：单元、契约、装配、锁、lint 与脚本测试（`npm test --prefix plugin`）
+- `.github/workflows/verify.yml` CI（push/PR 跑 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）
 - README 更新
 - 回滚验证
 
@@ -217,10 +217,10 @@ plugin/references/playbooks.md
 - Accept/Override 更新校准
 - consent 路径仍要求人工确认
 - 移除插件后核心能力可恢复
-- 单元测试通过，CI 在 push/PR 自动运行
-- 工具层 FOUND 门槛、peer review agent guard、consent token 与 streak 规则有静态断言与 11 项单元测试覆盖
-- 所有验证脚本从脚本位置推导仓库根目录，`CI` 在无本机配置/服务时只跑单测与静态检查
-- 2026-12-03 全矩阵曾通过；最终改动后只完成静态/单测与最小 `/case` smoke（`case-20261204-mplag`），未重跑全矩阵；未裁决 smoke 案件移入 `.opencode/cases/archive/`（可逆）
+- 单元与行为测试本地通过；CI 工作流在 push/PR 触发，但截至 2026-12-04 因账户账单问题 job 从未启动，尚无一次通过的运行记录
+- 原 `verify.sh` 的 43 条字符串断言已于 2026-12-04 经 owner 批准由行为测试取代，逐条对应关系见 `scripts/MAPPING.md`；原有 11 项单元测试保持不变
+- 所有验证脚本从脚本位置推导仓库根目录；运行时场景受 `TRUTH_TIMEOUT_S` 约束并清理自己创建的会话
+- 2026-12-03 旧版脚本的全矩阵曾通过；最终改动后只完成静态/单测与最小 `/case` smoke（`case-20261204-mplag`），未重跑全矩阵；共享库版本的运行时场景尚未重跑；未裁决 smoke 案件移入 `.opencode/cases/archive/`（可逆）
 
 ## 11. 回滚
 

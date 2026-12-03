@@ -1,9 +1,10 @@
 import { mkdir, open, readFile, rename, unlink, writeFile } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
+import { existsSync } from "node:fs"
 import { renderCase } from "./render.js"
-import { PLUGIN_ID } from "./constants.js"
+import { CASE_STATUS, PLUGIN_ID, UNKNOWN_TRUTH_TYPE } from "./constants.js"
 import { DEFAULTS } from "./config.js"
 
 export const STATE_VERSION = 1
@@ -27,10 +28,10 @@ export function migrate(value) {
     state.cases[id] = {
       id,
       question: typeof c.question === "string" ? c.question : "(empty case)",
-      truthType: c.truthType ?? "unknown",
+      truthType: c.truthType ?? UNKNOWN_TRUTH_TYPE,
       classification: c.classification ?? null,
       scientific: c.scientific ?? null,
-      status: c.status ?? "open",
+      status: c.status ?? CASE_STATUS.OPEN,
       createdAt: c.createdAt ?? new Date().toISOString(),
       evidence: Array.isArray(c.evidence) ? c.evidence : [],
       verdict: c.verdict ?? null,
@@ -54,7 +55,7 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
 
   // Cross-instance advisory lock: atomic exclusive create, lease expiry, owner-checked release.
   const acquireAdvisory = async () => {
-    const owner = `${process.pid}-${Math.random().toString(36).slice(2)}`
+    const owner = `${process.pid}-${randomBytes(8).toString("hex")}`
     const unavailable = { owner, path: lockPath, acquired: false }
     try {
       await mkdir(LOCK_DIR, { recursive: true })
@@ -134,8 +135,11 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
     return run
   }
 
-  // Case files live in one directory, built here and nowhere else.
-  const casesDir = () => config.casesDir ?? join(ctx.location.directory, ".opencode", "cases")
+  // Case files live in one directory, built here and nowhere else. A relative casesDir is taken
+  // relative to the location, never to the process working directory.
+  const casesDir = () => config.casesDir === null
+    ? join(ctx.location.directory, ".opencode", "cases")
+    : resolve(ctx.location.directory, config.casesDir)
   const caseFile = (id) => join(casesDir(), `${id}.md`)
 
   const writeCase = async (id, record) => {
@@ -158,7 +162,7 @@ export function makeDeps(ctx, key, config = DEFAULTS) {
     let id
     do {
       id = `case-${stamp}-${Math.random().toString(36).slice(2, 2 + ID_RANDOM_LENGTH)}`
-    } while (state.cases[id])
+    } while (state.cases[id] || existsSync(caseFile(id)))
     return id
   }
 

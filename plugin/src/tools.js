@@ -1,6 +1,22 @@
 import { withWarning } from "./render.js"
 import { consentGuard, consumePending, streakAfter, verdictGate } from "./guards.js"
-import { isReviewer } from "./roles.js"
+import { isReviewer, REVIEWER_IDS } from "./roles.js"
+import {
+  BADGES,
+  CALIBRATION_DECISION,
+  CASE_STATUS,
+  CONSENT_DECISION,
+  EVIDENCE_STRENGTH,
+  REVIEW_VERDICT,
+  TRUTH_TYPES,
+  VERDICT_STATUS,
+} from "./constants.js"
+
+// A reviewer records its peer review and nothing else; every other write belongs to the investigator
+// or to a human. Enforced here, at the tool, and not only in the reviewer's instructions.
+const reviewerWriteRejected = (agent) => ({
+  content: `Rejected: ${agent} is a reviewer and may only record truth_peer_review.`,
+})
 
 export async function registerTools(ctx, deps) {
   const { load, withLock, writeCase, findCase } = deps
@@ -16,7 +32,7 @@ export async function registerTools(ctx, deps) {
           source: { type: "string" },
           ref: { type: "string" },
           claim: { type: "string" },
-          strength: { type: "string", enum: ["strong", "weak"] },
+          strength: { type: "string", enum: [...EVIDENCE_STRENGTH] },
           accessedAt: { type: "string" },
           version: { type: "string" },
         },
@@ -24,7 +40,8 @@ export async function registerTools(ctx, deps) {
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -42,14 +59,15 @@ export async function registerTools(ctx, deps) {
         type: "object",
         properties: {
           caseId: { type: "string" },
-          truthType: { type: "string", enum: ["factual", "causal", "normative", "predictive", "generative", "operational"] },
+          truthType: { type: "string", enum: [...TRUTH_TYPES] },
           rationale: { type: "string" },
         },
         required: ["caseId", "truthType", "rationale"],
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -79,7 +97,8 @@ export async function registerTools(ctx, deps) {
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -106,7 +125,8 @@ export async function registerTools(ctx, deps) {
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -119,12 +139,12 @@ export async function registerTools(ctx, deps) {
 
     editor.add({
       name: "truth_peer_review",
-      description: "Record an independent peer review. Only truth-skeptic or truth-advocate subagents may call this.",
+      description: `Record an independent peer review. Only ${REVIEWER_IDS.join(" or ")} subagents may call this.`,
       input: {
         type: "object",
         properties: {
           caseId: { type: "string" },
-          verdict: { type: "string", enum: ["support", "challenge", "neutral"] },
+          verdict: { type: "string", enum: Object.values(REVIEW_VERDICT) },
           note: { type: "string" },
         },
         required: ["caseId", "verdict", "note"],
@@ -155,14 +175,15 @@ export async function registerTools(ctx, deps) {
           caseId: { type: "string" },
           action: { type: "string" },
           token: { type: "string" },
-          decision: { type: "string", enum: ["approve", "reject", "edit"] },
+          decision: { type: "string", enum: Object.values(CONSENT_DECISION) },
           note: { type: "string" },
         },
         required: ["caseId", "action", "token", "decision"],
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -185,14 +206,15 @@ export async function registerTools(ctx, deps) {
           caseId: { type: "string" },
           claim: { type: "string" },
           confidence: { type: "number" },
-          status: { type: "string", enum: ["FOUND", "PROBABLE", "INSUFFICIENT", "CONTESTED"] },
+          status: { type: "string", enum: Object.values(VERDICT_STATUS) },
           falsificationTest: { type: "string" },
         },
         required: ["caseId", "claim", "confidence", "status", "falsificationTest"],
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
@@ -206,8 +228,8 @@ export async function registerTools(ctx, deps) {
           ...(downgradedFrom ? { downgradedFrom, missing } : {}),
           at: new Date().toISOString(),
         }
-        record.status = "verdict"
-        if (!state.badges.includes("first-truth") && record.evidence.length > 0) state.badges.push("first-truth")
+        record.status = CASE_STATUS.VERDICT
+        if (!state.badges.includes(BADGES.FIRST_TRUTH) && record.evidence.length > 0) state.badges.push(BADGES.FIRST_TRUTH)
         await deps.save(state)
         const writeWarning = await writeCase(record.id, record)
         return { content: withWarning(`Verdict recorded for ${record.id}: ${status} (${confidence})`, [warning, writeWarning].filter(Boolean).join("; ")) }
@@ -227,12 +249,13 @@ export async function registerTools(ctx, deps) {
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
         record.falsifications.push({ ...input, at: new Date().toISOString() })
-        if (!state.badges.includes("falsifier")) state.badges.push("falsifier")
+        if (!state.badges.includes(BADGES.FALSIFIER)) state.badges.push(BADGES.FALSIFIER)
         await deps.save(state)
         const warning = await writeCase(record.id, record)
         return { content: withWarning(`Counterexample recorded for ${record.id}`, warning) }
@@ -246,19 +269,20 @@ export async function registerTools(ctx, deps) {
         type: "object",
         properties: {
           caseId: { type: "string" },
-          decision: { type: "string", enum: ["accept", "override"] },
+          decision: { type: "string", enum: Object.values(CALIBRATION_DECISION) },
         },
         required: ["caseId", "decision"],
         additionalProperties: false,
       },
       options: { codemode: true },
-      execute: (input) => withLock(async () => {
+      execute: (input, context) => withLock(async () => {
+        if (isReviewer(context?.agent)) return reviewerWriteRejected(context.agent)
         const state = await load()
         const record = findCase(state, input.caseId)
         if (!record) return { content: `Unknown case: ${input.caseId}` }
         if (!record.verdict) return { content: `Cannot calibrate ${record.id}: no verdict yet.` }
         record.calibration = input.decision
-        record.status = "verified"
+        record.status = CASE_STATUS.VERIFIED
         state.streak = streakAfter(state.streak, record, input.decision)
         await deps.save(state)
         const warning = await writeCase(record.id, record)

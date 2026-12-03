@@ -1,4 +1,4 @@
-import { CONFIDENCE } from "./constants.js"
+import { CALIBRATION_DECISION, CONSENT_DECISION, CONFIDENCE, VERDICT_STATUS } from "./constants.js"
 
 export function verdictGate(record, input) {
   const missing = []
@@ -9,14 +9,15 @@ export function verdictGate(record, input) {
 
   let status = input.status
   let downgradedFrom = null
-  if (status === "FOUND" && missing.length) {
-    status = "PROBABLE"
-    downgradedFrom = "FOUND"
+  const { FOUND, PROBABLE, INSUFFICIENT } = VERDICT_STATUS
+  if (status === FOUND && missing.length) {
+    status = PROBABLE
+    downgradedFrom = FOUND
   }
   // Even PROBABLE must stand on at least one piece of evidence.
-  if (status === "PROBABLE" && !record.evidence?.length) {
-    status = "INSUFFICIENT"
-    downgradedFrom = downgradedFrom ?? "PROBABLE"
+  if (status === PROBABLE && !record.evidence?.length) {
+    status = INSUFFICIENT
+    downgradedFrom = downgradedFrom ?? PROBABLE
     if (!missing.includes("evidence")) missing.push("evidence")
   }
 
@@ -52,7 +53,7 @@ export function consumePending(record, pending) {
 }
 
 export function streakAfter(current, record, decision) {
-  if (decision === "override") return 0
-  const external = (record.consents ?? []).some((c) => c.decision === "approve")
+  if (decision === CALIBRATION_DECISION.OVERRIDE) return 0
+  const external = (record.consents ?? []).some((c) => c.decision === CONSENT_DECISION.APPROVE)
   return external ? current : current + 1
 }

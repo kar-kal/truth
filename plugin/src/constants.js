@@ -26,3 +26,14 @@ export const eventsKeyFor = (scope) => `${PLUGIN_ID}:events:${scope}`
 
 // Confidence is a score in [min, max]; an unusable input falls back to `fallback`.
 export const CONFIDENCE = Object.freeze({ min: 0, max: 1, fallback: 0.5 })
+
+// Vocabularies. Every module spells these values through these definitions.
+export const TRUTH_TYPES = Object.freeze(["factual", "causal", "normative", "predictive", "generative", "operational"])
+export const UNKNOWN_TRUTH_TYPE = "unknown"
+export const CASE_STATUS = Object.freeze({ OPEN: "open", VERDICT: "verdict", VERIFIED: "verified" })
+export const VERDICT_STATUS = Object.freeze({ FOUND: "FOUND", PROBABLE: "PROBABLE", INSUFFICIENT: "INSUFFICIENT", CONTESTED: "CONTESTED" })
+export const REVIEW_VERDICT = Object.freeze({ SUPPORT: "support", CHALLENGE: "challenge", NEUTRAL: "neutral" })
+export const CONSENT_DECISION = Object.freeze({ APPROVE: "approve", REJECT: "reject", EDIT: "edit" })
+export const CALIBRATION_DECISION = Object.freeze({ ACCEPT: "accept", OVERRIDE: "override" })
+export const EVIDENCE_STRENGTH = Object.freeze(["strong", "weak"])
+export const BADGES = Object.freeze({ FIRST_TRUTH: "first-truth", FALSIFIER: "falsifier" })

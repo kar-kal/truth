@@ -4,12 +4,14 @@ import { fileURLToPath } from "node:url"
 import { DIRECTIVE, PLAYBOOKS } from "./constants.js"
 
 export const RULES_DIR = fileURLToPath(new URL("../references/", import.meta.url))
+export const RULE_FILES = Object.freeze(["scoring.md", "playbooks.md"])
 
-export async function readRules() {
+// The directory is a parameter so the fallback can be tested without moving the real rulebook.
+export async function readRules(dir = RULES_DIR) {
   try {
-    const scoring = await readFile(join(RULES_DIR, "scoring.md"), "utf8")
-    const playbooks = await readFile(join(RULES_DIR, "playbooks.md"), "utf8")
-    return ["TRUTH RULES", DIRECTIVE, "", "=== scoring.md ===", scoring, "=== playbooks.md ===", playbooks].join("\n")
+    const [scoring, playbooks] = await Promise.all(RULE_FILES.map((file) => readFile(join(dir, file), "utf8")))
+    const label = (file) => `=== ${file} ===`
+    return ["TRUTH RULES", DIRECTIVE, "", label(RULE_FILES[0]), scoring, label(RULE_FILES[1]), playbooks].join("\n")
   } catch (error) {
     return [
       "TRUTH RULES (fallback)",

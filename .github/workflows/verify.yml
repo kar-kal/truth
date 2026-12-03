@@ -8,11 +8,11 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Unit tests
-        run: npm test --prefix plugin
-      - name: Static verification
-        run: |
-          chmod +x scripts/verify.sh
-          scripts/verify.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax and behavior tests
+        run: sh scripts/verify.sh

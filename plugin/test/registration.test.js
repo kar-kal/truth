@@ -3,68 +3,8 @@ import assert from "node:assert/strict"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { registerAgents } from "../src/agents.js"
-import { registerTools } from "../src/tools.js"
-import { registerCommand } from "../src/commands.js"
-import { makeDeps } from "../src/state.js"
-import { resolveConfig } from "../src/config.js"
 import { REVIEWER_IDS } from "../src/roles.js"
-
-// A stand-in for the OpenCode plugin context: it records what the plugin registers and says.
-async function makeHarness(t, options) {
-  const directory = await mkdtemp(join(tmpdir(), "truth-harness-"))
-  t.after(() => rm(directory, { recursive: true, force: true }))
-  const store = new Map()
-  const said = []
-  const ctx = {
-    storage: {
-      get: async (key) => store.get(key),
-      set: async (key, value) => { store.set(key, value) },
-      remove: async (key) => { store.delete(key) },
-    },
-    location: { directory },
-    tool: {
-      transform: async (edit) => {
-        const tools = []
-        edit({ add: (tool) => tools.push(tool) })
-        return { dispose() {}, tools }
-      },
-    },
-    agent: {
-      transform: async (edit) => {
-        const agents = {}
-        edit({ update: (id, mutate) => { agents[id] = {}; mutate(agents[id]) } })
-        return { dispose() {}, agents }
-      },
-    },
-    command: {
-      transform: async (edit) => {
-        let command
-        edit({ add: (definition) => { command = definition } })
-        return { dispose() {}, command }
-      },
-    },
-    session: {
-      synthetic: async (message) => { said.push(message.text) },
-      prompt: async (message) => { said.push(message.text) },
-    },
-    vcs: { get: async () => ({ branch: { current: "main" } }) },
-  }
-  const config = resolveConfig(options)
-  const deps = makeDeps(ctx, `truth:harness:${Date.now()}:${Math.random()}`, config)
-  const agents = (await registerAgents(ctx, config))[0].agents
-  const tools = Object.fromEntries((await registerTools(ctx, deps))[0].tools.map((tool) => [tool.name, tool]))
-  const command = (await registerCommand(ctx, deps, config))[0].command
-  const run = (text) => command.execute({ sessionID: "session-test", prompt: { text }, delivery: "queue" })
-  return { config, deps, agents, tools, run, said }
-}
-
-const openCase = async (h, question = "where is the ledger?") => {
-  await h.run(question)
-  const id = /^CASE (case-\d{8}-[a-z0-9]+)$/m.exec(h.said.at(-1))?.[1]
-  assert.ok(id, `the command should announce the case id, got: ${h.said.at(-1)?.slice(0, 80)}`)
-  return id
-}
+import { makeHarness, openCase } from "./helpers/harness.js"
 
 test("reviewers inherit the platform step budget unless one is configured", async (t) => {
   const plain = await makeHarness(t)
@@ -99,7 +39,7 @@ test("the ledger lists as many recent cases as configured", async (t) => {
   const h = await makeHarness(t, { ledgerLimit: 2 })
   for (let i = 0; i < 3; i++) await openCase(h, `question ${i}`)
   await h.run("ledger")
-  const ledger = h.said.at(-1)
+  const ledger = h.synthetic.at(-1)
   assert.match(ledger, /^cases: 3$/m)
   assert.equal([...ledger.matchAll(/^- case-/gm)].length, 2)
 })
@@ -109,7 +49,7 @@ test("consent tokens are crypto-random and sized by configuration", async (t) =>
   const caseId = await openCase(h)
   const tokenOf = async () => {
     await h.run(`act ${caseId} push the branch`)
-    return /^CONSENT TOKEN: ([0-9a-f]+)$/m.exec(h.said.at(-1))?.[1]
+    return /^CONSENT TOKEN: ([0-9a-f]+)$/m.exec(h.prompts.at(-1))?.[1]
   }
   const first = await tokenOf()
   const second = await tokenOf()
@@ -118,7 +58,7 @@ test("consent tokens are crypto-random and sized by configuration", async (t) =>
   const small = await makeHarness(t, { approvalBytes: 16 })
   const shortCase = await openCase(small)
   await small.run(`act ${shortCase} push the branch`)
-  assert.match(small.said.at(-1), /^CONSENT TOKEN: [0-9a-f]{32}$/m)
+  assert.match(small.prompts.at(-1), /^CONSENT TOKEN: [0-9a-f]{32}$/m)
 })
 
 test("the case file path is built in one place and follows casesDir", async (t) => {
@@ -129,5 +69,5 @@ test("the case file path is built in one place and follows casesDir", async (t) 
   assert.equal(h.deps.caseFile(caseId), join(custom, `${caseId}.md`))
   assert.match(await readFile(join(custom, `${caseId}.md`), "utf8"), new RegExp(`^# ${caseId}$`, "m"))
   await h.run(`verify ${caseId}`)
-  assert.match(h.said.at(-1), new RegExp(`^CASE FILE: ${join(custom, `${caseId}.md`)}$`, "m"))
+  assert.match(h.prompts.at(-1), new RegExp(`^CASE FILE: ${join(custom, `${caseId}.md`)}$`, "m"))
 })

@@ -42,7 +42,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 ## 配置
 
-运营参数集中在一个地方（`plugin/src/config.js`），每一项都有默认值、边界和理由；代码的其他位置不得再内嵌这类数值，默认值下的行为与不配置时完全一致。需要覆盖时，把插件条目从字符串写成对象：
+运营参数集中在一个地方（`plugin/src/config.js`），每一项都有默认值、边界和理由；代码的其他位置不得再内嵌这类数值。不配置时不需要改动现有的字符串写法。有两处默认值相对旧代码是有意改变的：reviewer 不再带 6 步的步数上限；同意令牌从 36 进制改为 64 位十六进制。需要覆盖时，把插件条目从字符串写成对象：
 
 ```jsonc
 {
@@ -57,33 +57,28 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 | 选项 | 默认 | 含义 |
 | --- | --- | --- |
-| `reviewerSteps` | 不设置 | 两个 reviewer 子代理的步数预算。不设置即继承平台默认，与内置子代理一致；设置时不得低于 4（读完案卷、核对一条引用、记录评议） |
+| `reviewerSteps` | 不设置 | 两个 reviewer 子代理的步数预算。不设置时不向平台声明预算，与内置子代理的做法相同（平台对未声明预算的子代理实际给多少步，以平台为准）；设置时不得低于 4（读完案卷、核对一条引用、记录评议，留一步余量） |
 | `lock.leaseMs` | `5000` | 持锁方的租期，持锁期间每半个租期续租一次 |
-| `lock.waitMs` | `5000` | 竞争者等待锁的最长时间 |
+| `lock.waitMs` | `5000` | 竞争者等待锁的最长时间；`1` 表示只试一次就放弃 |
 | `lock.pollMs` | `50` | 竞争者轮询间隔；租期不得小于它的 4 倍 |
-| `casesDir` | `<位置目录>/.opencode/cases` | 案件档案目录 |
+| `casesDir` | `<位置目录>/.opencode/cases` | 案件档案目录；相对路径按位置目录解析，不按进程工作目录 |
 | `ledgerLimit` | `10` | `/case ledger` 列出的最近案件数 |
 | `approvalBytes` | `32` | 同意令牌的随机字节数（以十六进制显示） |
 
-拼错的选项名或越界的值会让插件在加载时报错，而不是被静默忽略。reviewer 的身份定义只有一处（`plugin/src/roles.js`）：注册 reviewer 与守卫接受谁的评议，读的是同一份定义。
+拼错的选项名或越界的值会让插件在加载时报错，而不是被静默忽略。多个位置若把 `casesDir` 指到同一目录，它们各有一份账本和一把锁，只有案件文件放在一起；案件号生成时同时查账本与磁盘，不会覆盖别处的案卷。reviewer 的身份定义只有一处（`plugin/src/roles.js`）：注册 reviewer 与守卫接受谁的评议，读的是同一份定义。
 
 ## 位置
 
 - 计划：`PLAN.md`
 - 插件：`plugin/`（项目内；无 npm 依赖，`Plugin.define` 用本地 shim）
-- 插件模块：`plugin/src/{index,constants,state,render,rules,agents,tools,commands}.js`
+- 插件模块：`plugin/src/{index,constants,config,roles,grammar,guards,state,render,rules,agents,tools,commands}.js`
 - 规则书：`plugin/references/`（外部核验与元调查也在其中）
 - 案件档案：`.opencode/cases/`（51 份已裁决案件；13 份未裁决的 smoke-test 案件归档在 `.opencode/cases/archive/`，可 `mv` 还原）
-- 全流程验证：`./scripts/verify-all.sh`（无时限；最终改动后未重跑全矩阵，仅完成最小 `/case` smoke）
-- 测试：`plugin/test/*.test.js`——纯函数、配置校验、用假 ctx 的注册契约、安装脚本（`npm test --prefix plugin`）
-- CI：`.github/workflows/verify.yml`（push/PR 运行单测与静态检查）
-- 验证：`./scripts/verify.sh`（静态/注册/案件创建；无会话或服务时自动跳过运行时检查）
-- 当前会话模型全流程验证：`./scripts/verify-model.sh`（读取当前会话模型，不在全局设置默认模型，不传 `--model`）
-- 元调查验证：`./scripts/verify-meta.sh`（用运行时证据验证引擎自身事实）
-- 科学分类验证：`./scripts/verify-science.sh`（案件先 unknown，再由证据分类）
-- 完整科学方法验证：`./scripts/verify-scientific.sh`（假设、预测、对照、复现、同行评议；按时间标记只检查本次新案件）
-- 双评审复审验证：`./scripts/verify-reverify.sh`（`/case verify` 写入两个独立 reviewer）
-- 外部核验验证：`./scripts/verify-external.sh`（web 来源 + accessedAt）
+- 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。它不再含字符串断言：原先 43 条断言各自的替代测试见 `scripts/MAPPING.md`
+- 测试：`plugin/test/*.test.js`——纯函数、命令语法、配置校验、锁、插件装配、用假 ctx 的注册契约、仓库 lint、脚本库、安装脚本（`npm test --prefix plugin`）
+- CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，固定 Node 22，`timeout-minutes: 10`）。截至 2026-12-04，GitHub 因账户账单问题从未启动过这个 job，CI 没有任何一次通过的运行记录
+- 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再依次跑 7 个运行时场景。每个场景受 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，并在退出时删除自己创建的会话。PLAN §10 记录旧版脚本的全矩阵于 2026-12-03 通过；脚本改为共享库版本之后尚未重跑
+- 运行时场景（都需要当前会话与模型，共用 `scripts/lib.sh`，轮询间隔 `TRUTH_POLL_S` 默认 5 秒）：`verify-model.sh`（一句话问题到达裁决）、`verify-meta.sh`（关于引擎自身的问题用运行时证据回答）、`verify-science.sh`（先分类再取证）、`verify-scientific.sh`（假设、预测、对照、复现、同行评议）、`verify-smoke.sh`（`/case` 端到端建案）、`verify-reverify.sh`（`/case verify` 写入两位 reviewer 的评议；默认复审最近一份已裁决案件，可用 `TRUTH_REVERIFY_CASE` 指定）、`verify-external.sh`（web 来源与 accessedAt）；另有不在全矩阵里的 `verify-architecture.sh`
 
 旧项目 `opencode-commands-test` 及旧全局 10 个 Markdown 命令已删除；本项目是唯一入口。
 
@@ -91,9 +86,11 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 - 状态带 `schemaVersion: 1`，`migrate()` 归一化旧/残缺状态。
 - `withLock()` 串行化写入；`acquireAdvisory()` 用原子独占文件创建实现跨实例 advisory lock，`renewLease()` 在长操作中续租；`writeCase()` 用临时文件 + `rename()` 原子写，失败只记 warning。
-- `newId()` 在 storage 内查重循环，避免 ID 碰撞。
+- `newId()` 同时在账本与磁盘上查重，避免撞号覆盖。
 - `truth_verdict` 在工具层强制 `FOUND` 门槛：缺预测检验、独立复现或独立同行评议时自动降级为 `PROBABLE`，并记录 `downgradedFrom` / `missing`。
 - `truth_peer_review` 只接受独立 reviewer 子代理（`context.agent`），主模型调用直接拒绝；人类 Accept / Override 只算 calibration。
+- reviewer 身份只能调用 `truth_peer_review`；它调用任何其他 `truth_*` 写工具都会在工具层被拒绝。
+- `/case` 的保留字（`ledger`、`rules`、`open`、`verify`、`act`）用错时只打印用法，不会误开案件；空输入与裸案件号同样不会开案。
 - `truth_calibrate` 要求已有 verdict；`truth_consent` 要求非空 action。
 - 事件写入隔离在 `truth:events:*`，不污染 state；注册返回 disposable，cleanup 时释放。
 - 外部行动由 `/case act` 生成一次性 consent token；`truth_consent` 必须提供匹配的 token 与完全一致的 action，否则拒绝。
