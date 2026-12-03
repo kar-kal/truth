@@ -13,7 +13,10 @@ if [ -d "$DEST/.git" ]; then
   git -C "$DEST" pull --ff-only
 else
   mkdir -p "$(dirname "$DEST")"
-  git clone --depth 1 "$REPO_URL" "$DEST"
+  if ! git clone --depth 1 "$REPO_URL" "$DEST"; then
+    rm -rf "$DEST"
+    git clone --depth 1 "https://github.com/kar-kal/truth.git" "$DEST"
+  fi
 fi
 
 python3 - "$CFG" "$DEST/plugin" <<'PY'
