@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+plugin/node_modules/
+plugin/package-lock.json
+.opencode/cases/archive/

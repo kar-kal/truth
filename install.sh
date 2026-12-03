@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+REPO_URL="${TRUTH_REPO:-git@github.com:kar-kal/truth.git}"
+DEST="${TRUTH_HOME:-$HOME/.config/opencode/plugins/truth}"
+CFG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
+
+if [ ! -f "$CFG" ]; then
+  mkdir -p "$(dirname "$CFG")"
+  printf '{"$schema":"https://opencode.ai/config.json","plugins":[]}\n' > "$CFG"
+fi
+
+if [ -d "$DEST/.git" ]; then
+  git -C "$DEST" pull --ff-only
+else
+  mkdir -p "$(dirname "$DEST")"
+  git clone --depth 1 "$REPO_URL" "$DEST"
+fi
+
+python3 - "$CFG" "$DEST" <<'PY'
+import json, os, sys
+path, dest = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    cfg = json.load(f)
+plugins = [p for p in cfg.get("plugins", []) if p != dest]
+plugins.append(dest)
+cfg["plugins"] = plugins
+tmp = path + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(cfg, f, indent=2, ensure_ascii=False)
+    f.write("\n")
+os.replace(tmp, path)
+PY
+
+echo "truth installed: $DEST"

@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+BASE="${TRUTH_BASE:-$(cd "$(dirname "$0")/.." && pwd -P)}"
+echo "== static =="
+"$BASE/scripts/verify.sh"
+echo "== model: basic =="
+"$BASE/scripts/verify-model.sh"
+echo "== model: meta =="
+"$BASE/scripts/verify-meta.sh"
+echo "== model: science =="
+"$BASE/scripts/verify-science.sh"
+echo "== model: scientific method =="
+"$BASE/scripts/verify-scientific.sh"
+echo "== model: reverify =="
+"$BASE/scripts/verify-reverify.sh"
+echo "== model: external =="
+"$BASE/scripts/verify-external.sh"
+echo "ALL VERIFICATIONS OK"
