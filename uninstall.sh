@@ -4,7 +4,7 @@ DEST="${TRUTH_HOME:-$HOME/.config/opencode/plugins/truth}"
 CFG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 
 if [ -f "$CFG" ]; then
-  python3 - "$CFG" "$DEST" <<'PY'
+  python3 - "$CFG" "$DEST/plugin" <<'PY'
 import json, os, sys
 path, dest = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as f:

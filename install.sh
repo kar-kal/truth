@@ -16,7 +16,7 @@ else
   git clone --depth 1 "$REPO_URL" "$DEST"
 fi
 
-python3 - "$CFG" "$DEST" <<'PY'
+python3 - "$CFG" "$DEST/plugin" <<'PY'
 import json, os, sys
 path, dest = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as f:
@@ -31,4 +31,4 @@ with open(tmp, "w", encoding="utf-8") as f:
 os.replace(tmp, path)
 PY
 
-echo "truth installed: $DEST"
+echo "truth installed: $DEST/plugin"
