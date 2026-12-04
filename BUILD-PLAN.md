@@ -88,7 +88,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ open prompt 重写：复述意图 → quick/full → quick 默认停 PROBABLE → full 才 reviewer。
 - ✅ 命令 `SUMMARY` 改为一句意图 + 成本提示；`USAGE` 修复 `rules` 尾随空格。
 - ✅ scoring 顶部 quick/full 决策表、八条件表格；playbook 增加 0. Quick check 与选择规则。
-- ✅ 安装包版本 2.3.0；测试 36/36；verify 待跑；CI 待推送。
+- ✅ 安装包版本 2.3.0；测试 36/36；verify 全绿；CI run 47330724585。
 
 ## 风险与边界（如实披露）
 

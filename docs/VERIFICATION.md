@@ -32,6 +32,7 @@ As of 2026-12-04, the final main-branch runs were:
 
 | Version | Run | Result |
 | --- | --- | --- |
+| v2.3 intent and depth | `47330724585` | success |
 | v2.2.1 version metadata | `47324294016` | success |
 | v2.2 surface deletion | `47322792663` | success |
 | v2.1 theory predicates | `47320936874` | success |
