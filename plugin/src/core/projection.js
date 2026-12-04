@@ -1,7 +1,7 @@
 // The one projection. Every consumer (derivation, K, budget, display, commands) reads
 // this frozen view; no second implementation may recompute "unresolved" or "current".
 import { contentDigest, contentKey } from "./schema.js"
-import { REVIEW_BUDGET } from "./constants.js"
+import { REVIEW_BUDGET, STRONG_EVIDENCE_TIERS } from "./constants.js"
 
 const sum = (list) => list.map((entry) => contentDigest(entry)).filter(Boolean).sort()
 const lastOf = (list) => (list.length ? list[list.length - 1] : null)
@@ -25,6 +25,8 @@ export function project(entries) {
   const indices = new Map()
   let currentVerdict = null
   let budgetResetIndex = -1
+  let hypothesisIndex = -1
+  let firstEvidenceIndex = -1
 
   entries.forEach((entry, index) => {
     if (entry?.id) {
@@ -37,8 +39,12 @@ export function project(entries) {
         break
       case "hypothesis":
         views.hypothesis = entry
+        hypothesisIndex = index
         break
-      case "evidence": views.evidence.push(entry); break
+      case "evidence":
+        views.evidence.push(entry)
+        if (firstEvidenceIndex === -1) firstEvidenceIndex = index
+        break
       case "falsify": views.falsify.push(entry); break
       case "replication": views.replications.push(entry); break
       case "verdict":
@@ -118,7 +124,9 @@ export function project(entries) {
   }
 
   const validEvidence = views.evidence.filter((entry) => verified(entry)
-    && entry.source?.trim() && entry.ref?.trim() && entry.claim?.trim())
+    && entry.source?.trim() && entry.ref?.trim() && entry.claim?.trim()
+    && entry.tier)
+  const strongEvidence = validEvidence.filter((entry) => STRONG_EVIDENCE_TIERS.includes(entry.tier))
   const openUnverified = entries.filter((entry) => !waived(entry)
     && (entry.provenance?.check === "unverified" || entry.provenance?.check === "legacy"))
 
@@ -139,12 +147,11 @@ export function project(entries) {
     validEvidence,
     openUnverified,
     budget,
+    order: { hypothesisIndex, firstEvidenceIndex },
+    strongEvidence,
     verified,
     waived,
     overruled,
   })
 }
 
-export function projectionOf(entries) {
-  return project(entries)
-}

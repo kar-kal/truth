@@ -46,7 +46,8 @@ async function harness() {
   }
   const dispose = await plugin.setup(ctx)
   const call = (name, args, agent = "build", overrides = {}) => state.tools.get(name).execute(args, {
-    sessionID: "ses_main", messageID: "msg_" + Math.random(), id: "call_" + Math.random(), agent, ...overrides,
+    sessionID: agent === "truth-skeptic" ? "ses_skeptic" : agent === "truth-advocate" ? "ses_advocate" : "ses_main",
+    messageID: "msg_" + Math.random(), id: "call_" + Math.random(), agent, ...overrides,
   })
   const command = (text) => state.command.execute({ prompt: { text }, sessionID: "ses_main", delivery: undefined })
   const casesDir = join(dir, ".opencode", "cases")
@@ -76,7 +77,7 @@ async function buildEvidence(h, id) {
     prediction: "if registered, the registry lists truth_verdict",
     testDesign: "read /api/tool only; do not mutate the session",
   })
-  await h.call("truth_evidence", { caseId: id, source: "runtime", ref: "/api/tool", claim: "registry lists truth_verdict", accessedAt: "2026-12-04T00:00:00.000Z" })
+  await h.call("truth_evidence", { caseId: id, source: "runtime", ref: "/api/tool", claim: "registry lists truth_verdict", tier: "L1", accessedAt: "2026-12-04T00:00:00.000Z" })
   await h.call("truth_falsify", { caseId: id, counterexample: "the registry omits it", outcome: "survives" })
   await h.call("truth_falsify", { caseId: id, counterexample: "the registry omits it", outcome: "withstood", resolves: "X1" })
   await h.call("truth_verdict", {
@@ -164,7 +165,7 @@ test("a prior case can be cited as evidence with its K and status", async () => 
   await buildEvidence(h, first)
   const second = await openCase(h)
   const evidence = await h.call("truth_evidence", {
-    caseId: second, source: "case:" + first, ref: first, claim: "the registry listing was established",
+    caseId: second, source: "case:" + first, ref: first, claim: "the registry listing was established", tier: "L1",
   })
   assert.match(evidence.content, /recorded/)
   const loaded = await h.read(second)
@@ -209,7 +210,7 @@ test("act and consent are linked by a token and cannot be replayed", async () =>
 test("rereview waives an unverified entry and resets the review budget", async () => {
   const h = await harness()
   const id = await openCase(h)
-  await h.call("truth_evidence", { caseId: id, source: "memory", ref: "none", claim: "unsourced" }, "build", { id: undefined })
+  await h.call("truth_evidence", { caseId: id, source: "memory", ref: "none", claim: "unsourced", tier: "L4" }, "build", { id: undefined })
   let loaded = await h.read(id)
   assert.equal(loaded.entries[0].provenance.check, "unverified")
   await h.command("rereview " + id)
@@ -225,7 +226,7 @@ test("rereview waives an unverified entry and resets the review budget", async (
 test("rollback makes a prior verdict current without deleting the later one", async () => {
   const h = await harness()
   const id = await openCase(h)
-  await h.call("truth_evidence", { caseId: id, source: "runtime", ref: "/x", claim: "x" })
+  await h.call("truth_evidence", { caseId: id, source: "runtime", ref: "/x", claim: "x", tier: "L1" })
   await h.call("truth_verdict", { caseId: id, claim: "first", confidence: 0.9, status: "PROBABLE", falsificationTest: "not first", predictionOutcome: "confirmed" })
   await h.call("truth_verdict", { caseId: id, claim: "second", confidence: 0.9, status: "PROBABLE", falsificationTest: "not second", predictionOutcome: "confirmed" })
   let loaded = await h.read(id)

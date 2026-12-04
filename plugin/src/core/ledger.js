@@ -1,7 +1,7 @@
 // Ledger operations. Append-only: every operation validates, mints an id, and returns
 // a new array; nothing is edited or deleted. Budgets, stale review keys, fabricated
 // resolutions and unconsented actions fail closed here.
-import { SPECS, validateEntry, SchemaError } from "./schema.js"
+import { SPECS, validateEntry } from "./schema.js"
 import { project } from "./projection.js"
 import { REVIEW_BUDGET } from "./constants.js"
 
@@ -61,6 +61,7 @@ export function addEvidence(entries, input, provenance, at) {
     source: input.source,
     ref: input.ref,
     claim: input.claim,
+    tier: input.tier,
     ...(input.accessedAt ? { accessedAt: input.accessedAt } : {}),
     ...(input.version ? { version: input.version } : {}),
     ...(input.caseRef ? { caseRef: input.caseRef } : {}),
@@ -212,4 +213,3 @@ export function assertRollbackTarget(entries, verdictId) {
   return target
 }
 
-export { SchemaError, str }

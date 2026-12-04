@@ -1,35 +1,20 @@
 // The /case command grammar. Pure and closed: a reserved word used wrongly never
 // opens a case; `open` is the escape hatch only in front of another reserved word.
-import { COMMAND_NAMES } from "./constants.js"
+import { COMMANDS } from "./commands.js"
 
 const CASE_ID = /^case-\d{8}-[a-z0-9]+$/
 
-const VERBS = Object.freeze({
-  ledger: { args: ["[query]"], help: "list cases, optionally filtered by question or claim" },
-  rules: { args: [], help: "show the rulebook" },
-  show: { args: ["<caseID>"], help: "render a case: status, missing, chain, content key" },
-  verify: { args: ["<caseID>"], help: "have both reviewers re-review a case" },
-  act: { args: ["<caseID>", "<action>"], help: "request consent for an external action" },
-  rereview: { args: ["<caseID>"], help: "waive unverified entries, reset the budget, re-anchor" },
-  reanchor: { args: ["<caseID>"], help: "re-anchor the chain after a human-verified edit" },
-  waive: { args: ["<caseID>", "<entryID>..."], help: "waive unverified or legacy entries" },
-  budget: { args: ["reset", "<caseID>"], help: "reset the review budget for the current content key" },
-  overrule: { args: ["<caseID>", "<reviewID>", "<reason>"], help: "human ruling on one review; recorded, never deleted" },
-  rollback: { args: ["<caseID>", "<verdictID>"], help: "make a prior verdict current again" },
-  open: { args: ["<reserved word>", "…"], help: "escape hatch for a task that starts with a reserved word" },
-})
-
-const formOf = (verb) => "/case " + verb + " " + VERBS[verb].args.join(" ")
+const formOf = (verb) => "/case " + verb + " " + COMMANDS[verb].args.join(" ")
 
 export const USAGE = [
   "USAGE",
   "  " + "/case <task description>".padEnd(44) + " open a case and investigate it",
-  ...Object.keys(VERBS).map((verb) => "  " + formOf(verb).padEnd(44) + " " + VERBS[verb].help),
+  ...Object.keys(COMMANDS).map((verb) => "  " + formOf(verb).padEnd(44) + " " + COMMANDS[verb].help),
 ].join("\n")
 
-export const SUMMARY = "Open a truth case or inspect the ledger: " + ["/case <task description>", ...Object.keys(VERBS).map(formOf)].join(", ")
+export const SUMMARY = "Open a truth case or inspect the ledger: " + ["/case <task description>", ...Object.keys(COMMANDS).map(formOf)].join(", ")
 
-const isVerb = (word) => Object.hasOwn(VERBS, word)
+const isVerb = (word) => Object.hasOwn(COMMANDS, word)
 const idForm = (verb) => formOf(verb)
 
 // One of: open(question) · ledger(query?) · rules · show · verify · act · rereview ·

@@ -10,12 +10,15 @@ export function provenanceFromCtx(context, toolName, input) {
   const sessionID = context?.sessionID
   const messageID = context?.messageID
   const callID = context?.id ?? context?.callID
+  const model = context?.model
+  const modelID = typeof model === "string" ? model : (model?.id ?? null)
   const complete = typeof sessionID === "string" && typeof messageID === "string" && typeof callID === "string"
   return {
     origin: "tool",
     sessionID: sessionID ?? null,
     messageID: messageID ?? null,
     callID: callID ?? null,
+    model: modelID,
     toolName,
     inputDigest: inputDigest(input),
     check: complete ? "verified" : "unverified",

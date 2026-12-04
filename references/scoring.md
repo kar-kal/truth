@@ -1,6 +1,6 @@
 # Scoring and Verdict Rules
 
-The policy of the v2 engine. The ledger derives the status; a model may request one,
+The policy of the v2.1 engine. The ledger derives the status; a model may request one,
 but it cannot write one directly.
 
 ## Evidence tiers
@@ -12,9 +12,10 @@ but it cannot write one directly.
 | L3 | Independent third party, community, news, benchmarks | Weak alone; needs corroboration |
 | L4 | User text or model memory | For `normative`/`generative` it is the primary constraint; for `factual`/`causal` it is only a lead |
 
-Only evidence with `source` + `ref` + `claim` enters a verdict. An entry recorded
-without a complete tool provenance is marked `unverified` and blocks `FOUND` until a
-human waives it or the evidence is recorded again.
+Only evidence with `source` + `ref` + `claim` + `tier` enters a verdict. The tier is
+recorded in the ledger; a claim does not become L1 because a tool call was verified.
+An entry recorded without a complete tool provenance is marked `unverified` and blocks
+`FOUND` until a human waives it or the evidence is recorded again.
 
 ## Truth types
 
@@ -41,14 +42,20 @@ counterexample entry, and the current verdict (claim, confidence, requested stat
 falsification test, prediction outcome). Reviews, calibrations, consents and commands do
 not change K; anything a verdict rests on does.
 
-1. At least one valid evidence entry (verified provenance, source, ref, claim).
-2. A hypothesis with a non-empty IF-THEN prediction and a read-only test design, and a
-   current verdict with `predictionOutcome: confirmed`.
-3. A verified, non-partial peer review bound to the current K that includes a
-   `replication` block with `outcome: confirmed`. The investigator's own replication
-   does not satisfy this condition.
+1. A classification is recorded, and at least one valid evidence entry exists
+   (verified provenance, source, ref, claim, tier). A `factual`, `causal`, `predictive`
+   or `operational` case also needs at least one L1/L2 source; `normative` and
+   `generative` cases may rely on L4 as their primary constraint.
+2. The latest hypothesis was recorded before all evidence (ledger order), has a
+   non-empty IF-THEN prediction and a read-only test design, and the current verdict has
+   `predictionOutcome: confirmed`. The ledger order is the auditable proxy; it does not
+   prove what the investigator knew before opening the case.
+3. A verified, non-partial peer review from a different session than the verdict, bound
+   to the current K, that includes a `replication` block with `outcome: confirmed`. The
+   investigator's own replication does not satisfy this condition.
 4. At least one counterexample entry was considered.
-5. A verified, non-partial `support` peer review bound to the current K.
+5. A verified, non-partial `support` peer review from a different session than the
+   verdict, bound to the current K.
 6. No active challenge: no challenge review that is neither superseded by the same
    role's full review on the same K, lifted by a later support after a content change,
    waived, nor overruled by a human.
@@ -74,6 +81,10 @@ derived status; requesting `PROBABLE` records a deliberately provisional result.
 
 - Reviewers are independent subagent roles (`truth-skeptic`, `truth-advocate`). They
   may only call `truth_peer_review`; every other truth tool is rejected for them.
+- Conditions 3 and 5 require the review session to differ from the verdict session. The
+  review provenance records the model when the platform exposes it; a missing model is
+  recorded as `null`, not guessed. Same-family cognitive correlation remains a disclosed
+  limit, not a mechanical guarantee.
 - A review must bind to the current K. A stale `reviewedKey` is rejected with the current
   K, not silently ignored.
 - Each role has two reviews per content key. A human `/case budget reset` or a content
@@ -116,6 +127,16 @@ dates, recent events, or any claim the repo alone cannot decide.
 - Runtime evidence about the engine is found at the registries `/api/skill`,
   `/api/command`, `/api/agent`, in opencode logs, and in the session's actual tool
   calls; a registered tool is not a used one.
+- Tag each source with the tier it actually satisfies. A repository file or runtime log
+  is L1; a tool call that merely recorded a memory is still L4.
+
+## Known limits
+
+- Reviewer replication is structurally checked and K-bound; the ledger does not replay
+  the reviewer's session transcript. `replication.check` is `declared` unless a platform
+  adapter can verify it, and the status never pretends otherwise.
+- Reviewer independence is session-level and role-level. The engine cannot detect two
+  models sharing the same training blind spots.
 
 ## Case reuse
 

@@ -38,7 +38,7 @@ test("create, append and read keep the anchor in step", async () => {
 test("an edit outside the write path is detected and blocks mutation", async () => {
   const { store, dir } = await fixture()
   const created = await store.create("tamper test")
-  await store.mutate(created.id, "test", (entries) => addEvidence(entries, { source: "runtime", ref: "/api", claim: "listed" }, prov(), at))
+  await store.mutate(created.id, "test", (entries) => addEvidence(entries, { source: "runtime", ref: "/api", claim: "listed", tier: "L1" }, prov(), at))
   const file = join(dir, created.id + ".md")
   const original = await readFile(file, "utf8")
   await writeFile(file, original.replace("listed", "edited"), "utf8")
@@ -58,7 +58,7 @@ test("an anchor mismatch is healed only by human reanchor or rereview", async ()
   let loaded = await store.read(created.id)
   assert.equal(loaded.chain.state, "mismatch")
   await assert.rejects(() => store.mutate(created.id, "test", (entries) => entries), /changed outside the write path/)
-  await store.reanchor(created.id, { origin: "command", check: "verified" }, at)
+  await store.command(created.id, "reanchor", {}, { origin: "command", check: "verified" }, at, { allowMismatch: true })
   loaded = await store.read(created.id)
   assert.equal(loaded.chain.state, "match")
   assert.equal(loaded.entries[loaded.entries.length - 1].command, "reanchor")
@@ -76,9 +76,13 @@ test("legacy case files are reported and never parsed as v2", async () => {
 test("rereview waives only unverified entries and resets the budget", async () => {
   const { store, dir } = await fixture()
   const created = await store.create("rereview test")
-  await store.mutate(created.id, "test", (entries) => addEvidence(entries, { source: "memory", ref: "none", claim: "unsourced" }, prov("unverified"), at))
-  const result = await store.rereview(created.id, { origin: "command", check: "verified" }, at)
-  assert.deepEqual(result.waivedIds, ["E1"])
+  await store.mutate(created.id, "test", (entries) => addEvidence(entries, { source: "memory", ref: "none", claim: "unsourced", tier: "L4" }, prov("unverified"), at))
+  let waivedIds = []
+  const result = await store.command(created.id, "rereview", (entries) => {
+    waivedIds = project(entries).openUnverified.map((entry) => entry.id)
+    return { waivedIds }
+  }, { origin: "command", check: "verified" }, at, { allowMismatch: true })
+  assert.deepEqual(waivedIds, ["E1"])
   const projection = project(result.entries)
   assert.equal(projection.openUnverified.length, 0)
   assert.equal(projection.waivedIds.has("E1"), true)

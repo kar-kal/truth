@@ -3,7 +3,7 @@
 import {
   TRUTH_TYPES, PREDICTION_OUTCOMES, REVIEW_VERDICTS, CONSENT_DECISIONS,
   CALIBRATION_DECISIONS, STATUSES, FALSIFY_OUTCOMES, REPLICATION_OUTCOMES,
-  COMMAND_NAMES, ENTRY_PREFIX,
+  COMMAND_NAMES, ENTRY_PREFIX, EVIDENCE_TIERS,
 } from "./constants.js"
 import { REVIEWER_IDS } from "./roles.js"
 import { canonical, digest } from "./chain.js"
@@ -74,10 +74,10 @@ export const SPECS = Object.freeze({
   evidence: {
     prefix: ENTRY_PREFIX.evidence,
     label: "evidence",
-    required: { source: s.string, ref: s.string, claim: s.string },
+    required: { source: s.string, ref: s.string, claim: s.string, tier: s.oneOf(EVIDENCE_TIERS) },
     optional: { accessedAt: s.string, version: s.string, caseRef: s.object(caseRefShape) },
     k: "all",
-    content: ["source", "ref", "claim", "accessedAt", "version", "caseRef"],
+    content: ["source", "ref", "claim", "tier", "accessedAt", "version", "caseRef"],
   },
   falsify: {
     prefix: ENTRY_PREFIX.falsify,
@@ -219,11 +219,13 @@ export function summaryOf(entry) {
   switch (entry.kind) {
     case "classification": return entry.truthType + " — " + entry.rationale
     case "hypothesis": return entry.hypothesis
-    case "evidence": return entry.source + " · " + entry.ref + " — " + entry.claim
+    case "evidence": return (entry.tier ?? "?") + " " + entry.source + " · " + entry.ref + " — " + entry.claim
     case "falsify": return entry.outcome + (entry.resolves ? " resolves " + entry.resolves : "") + " — " + entry.counterexample
     case "replication": return entry.method + " — " + entry.result
     case "verdict": return entry.status + " " + entry.confidence + " — " + entry.claim
-    case "review": return entry.reviewer + " " + entry.verdict + (entry.replication ? " (replication " + entry.replication.outcome + ")" : "")
+    case "review": return entry.reviewer + " " + entry.verdict
+      + (entry.provenance?.model ? " · " + entry.provenance.model : "")
+      + (entry.replication ? " (replication " + entry.replication.outcome + ")" : "")
     case "calibration": return entry.decision + (entry.note ? " — " + entry.note : "")
     case "consent": return entry.decision + " — " + entry.action
     case "command": return entry.command + (entry.reason ? " — " + entry.reason : "")

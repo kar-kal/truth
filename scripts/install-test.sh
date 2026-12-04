@@ -14,6 +14,8 @@ printf '{"$schema":"https://opencode.ai/config.json","plugins":["/keep/this/plug
 sh "$ROOT/install.sh" >/dev/null
 [ -f "$TRUTH_HOME/plugin/src/index.js" ] || { echo "install: plugin missing" >&2; exit 1; }
 [ -f "$TRUTH_HOME/references/scoring.md" ] || { echo "install: references missing" >&2; exit 1; }
+[ ! -d "$TRUTH_HOME/plugin/test" ] || { echo "install: tests were shipped" >&2; exit 1; }
+[ ! -f "$TRUTH_HOME/scripts/verify.sh" ] || { echo "install: dev scripts were shipped" >&2; exit 1; }
 grep -q "$TRUTH_HOME/plugin" "$OPENCODE_CONFIG" || { echo "install: not registered" >&2; exit 1; }
 grep -q "/keep/this/plugin" "$OPENCODE_CONFIG" || { echo "install: clobbered another plugin" >&2; exit 1; }
 

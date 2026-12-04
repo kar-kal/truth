@@ -7,7 +7,7 @@ import {
 } from "../core/ledger.js"
 import {
   TRUTH_TYPES, STATUSES, PREDICTION_OUTCOMES, REVIEW_VERDICTS,
-  CONSENT_DECISIONS, CALIBRATION_DECISIONS, FALSIFY_OUTCOMES,
+  CONSENT_DECISIONS, CALIBRATION_DECISIONS, FALSIFY_OUTCOMES, EVIDENCE_TIERS,
 } from "../core/constants.js"
 import { provenanceFromCtx } from "./provenance.js"
 import { writeReport, rejection } from "./presenter.js"
@@ -64,14 +64,15 @@ export function defineTools(deps, cases) {
   return [
     {
       name: "truth_evidence",
-      description: "Attach a structured evidence item to a case. source may be 'case:<id>' to cite a prior case; the evidence records that case's K and status.",
+      description: "Attach a structured evidence item to a case. tier is L1-L4 (L1/L2 required for factual/causal/predictive/operational FOUND). source may be 'case:<id>' to cite a prior case; the evidence records that case's K and status.",
       input: withCase({
         source: { type: "string" },
         ref: { type: "string" },
         claim: { type: "string" },
+        tier: { type: "string", enum: [...EVIDENCE_TIERS] },
         accessedAt: { type: "string" },
         version: { type: "string" },
-      }, ["source", "ref", "claim"]),
+      }, ["source", "ref", "claim", "tier"]),
       ...codemode,
       execute: evidence,
     },

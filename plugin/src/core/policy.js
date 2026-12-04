@@ -1,63 +1,123 @@
 // The eight conditions and the ladder. This is the only place that turns a projection
-// into a status; the requested status is an upper bound, never a shortcut.
-import { STATUS_RANK } from "./constants.js"
+// into a status; the requested status is an upper bound, never a shortcut. The eight
+// conditions are one table so a theory rule cannot live in two places.
+import { STATUS_RANK, STRONG_EVIDENCE_TYPES } from "./constants.js"
 
-const C = {
-  1: "condition 1: no valid evidence (a verified item with source, ref and claim)",
-  2: "condition 2: a hypothesis prediction, a read-only test design, and predictionOutcome=confirmed are required",
-  3: "condition 3: no verified peer replication confirmed on the current content key",
-  4: "condition 4: no counterexample was considered",
-  5: "condition 5: no verified, non-partial support review on the current content key",
-  6: "condition 6: an unresolved challenge is active",
-  7: "condition 7: unverified or legacy entries remain (waive them or heal them)",
-  8: "condition 8: confidence must be between 0.5 and 1",
+const independentSession = (projection, review) => {
+  const reviewer = review.provenance?.sessionID
+  const author = projection.currentVerdict?.provenance?.sessionID
+  return typeof reviewer === "string" && typeof author === "string" && reviewer !== author
 }
+
+const confirmedReplication = (projection, review) => projection.verified(review)
+  && review.partial !== true
+  && review.reviewedKey === projection.K
+  && review.replication?.outcome === "confirmed"
+  && review.replication?.check !== "unverified"
+  && independentSession(projection, review)
+
+const supportingReview = (projection, review) => projection.verified(review)
+  && review.partial !== true
+  && review.verdict === "support"
+  && review.reviewedKey === projection.K
+  && independentSession(projection, review)
+
+export const RULES = Object.freeze([
+  {
+    id: 1,
+    test: (projection) => Boolean(projection.classification)
+      && projection.validEvidence.length > 0
+      && (!STRONG_EVIDENCE_TYPES.includes(projection.classification.truthType)
+        || projection.strongEvidence.length > 0),
+    missing: (projection) => {
+      if (!projection.classification) return "condition 1: no classification (truthType) was recorded"
+      if (projection.validEvidence.length === 0) {
+        return "condition 1: no valid evidence with source, ref, claim and a recorded tier (L1-L4)"
+      }
+      return "condition 1: a " + projection.classification.truthType + " case needs at least one L1/L2 source"
+    },
+  },
+  {
+    id: 2,
+    test: (projection) => Boolean(projection.hypothesis?.prediction?.trim()
+      && projection.hypothesis?.testDesign?.trim()
+      && projection.order.hypothesisIndex >= 0
+      && projection.order.firstEvidenceIndex >= 0
+      && projection.order.hypothesisIndex < projection.order.firstEvidenceIndex
+      && projection.currentVerdict?.predictionOutcome === "confirmed"),
+    missing: (projection) => {
+      if (!projection.hypothesis) return "condition 2: no hypothesis was recorded"
+      if (!projection.hypothesis.prediction?.trim()) return "condition 2: the hypothesis has no IF-THEN prediction"
+      if (!projection.hypothesis.testDesign?.trim()) return "condition 2: the hypothesis has no read-only test design"
+      if (projection.order.firstEvidenceIndex >= 0
+        && projection.order.hypothesisIndex > projection.order.firstEvidenceIndex) {
+        return "condition 2: the hypothesis was recorded after evidence; prediction must precede evidence"
+      }
+      return "condition 2: predictionOutcome is " + (projection.currentVerdict?.predictionOutcome ?? "missing") + ", not confirmed"
+    },
+  },
+  {
+    id: 3,
+    test: (projection) => projection.reviews.some((review) => confirmedReplication(projection, review)),
+    missing: () => "condition 3: no verified, independent peer replication confirmed on the current content key",
+  },
+  {
+    id: 4,
+    test: (projection) => projection.falsify.length > 0,
+    missing: () => "condition 4: no counterexample was considered",
+  },
+  {
+    id: 5,
+    test: (projection) => projection.reviews.some((review) => supportingReview(projection, review)),
+    missing: () => "condition 5: no verified, independent, non-partial support review on the current content key",
+  },
+  {
+    id: 6,
+    test: (projection) => projection.activeChallenges.length === 0,
+    missing: () => "condition 6: an unresolved challenge is active",
+  },
+  {
+    id: 7,
+    test: (projection) => projection.openUnverified.length === 0,
+    missing: () => "condition 7: unverified or legacy entries remain (waive them or heal them)",
+  },
+  {
+    id: 8,
+    test: (projection) => typeof projection.currentVerdict?.confidence === "number"
+      && projection.currentVerdict.confidence >= 0.5
+      && projection.currentVerdict.confidence <= 1,
+    missing: () => "condition 8: confidence must be between 0.5 and 1",
+  },
+])
+
+const ruleOf = (id) => RULES.find((rule) => rule.id === id)
 
 export function evaluate(projection, { chainState = "match" } = {}) {
   const verdict = projection.currentVerdict
   const requested = verdict?.status ?? "FOUND"
   const confidence = verdict?.confidence
   const missing = []
-
-  const predictionOk = Boolean(projection.hypothesis?.prediction?.trim() && projection.hypothesis?.testDesign?.trim())
-  const predictionOutcome = verdict?.predictionOutcome ?? null
-
-  const conditions = {
-    1: projection.validEvidence.length > 0,
-    2: predictionOk && predictionOutcome === "confirmed",
-    3: projection.reviews.some((review) => projection.verified(review)
-      && review.partial !== true
-      && review.reviewedKey === projection.K
-      && review.replication?.outcome === "confirmed"
-      && review.replication?.check !== "unverified"),
-    4: projection.falsify.length > 0,
-    5: projection.reviews.some((review) => projection.verified(review)
-      && review.partial !== true
-      && review.verdict === "support"
-      && review.reviewedKey === projection.K),
-    6: projection.activeChallenges.length === 0,
-    7: projection.openUnverified.length === 0,
-    8: typeof confidence === "number" && confidence >= 0.5 && confidence <= 1,
-  }
+  const conditions = {}
+  for (const rule of RULES) conditions[rule.id] = Boolean(rule.test(projection))
 
   let ladder
   if (projection.validEvidence.length === 0 || !verdict || typeof confidence !== "number" || confidence < 0.5) {
     ladder = "INSUFFICIENT"
-    if (projection.validEvidence.length === 0) missing.push(C[1])
+    if (projection.validEvidence.length === 0) missing.push(ruleOf(1).missing(projection))
     if (!verdict) missing.push("no verdict recorded")
-    else if (typeof confidence !== "number" || confidence < 0.5) missing.push(C[8])
+    else if (typeof confidence !== "number" || confidence < 0.5) missing.push(ruleOf(8).missing(projection))
   } else if (projection.unresolved.length > 0
     || projection.refutedReplications.length > 0
     || projection.activeChallenges.length > 0
-    || predictionOutcome === "refuted") {
+    || verdict?.predictionOutcome === "refuted") {
     ladder = "CONTESTED"
     if (projection.unresolved.length > 0) missing.push(projection.unresolved.length + " unresolved counterexample(s): " + projection.unresolved.map((entry) => entry.id).join(", "))
     if (projection.refutedReplications.length > 0) missing.push("a replication came back refuted")
     if (projection.activeChallenges.length > 0) missing.push(projection.activeChallenges.length + " active challenge(s): " + projection.activeChallenges.map((entry) => entry.id).join(", "))
-    if (predictionOutcome === "refuted") missing.push("the recorded prediction was refuted; revise the hypothesis and record a new verdict")
+    if (verdict?.predictionOutcome === "refuted") missing.push("the recorded prediction was refuted; revise the hypothesis and record a new verdict")
   } else {
-    for (const number of Object.keys(conditions)) {
-      if (!conditions[number]) missing.push(C[number])
+    for (const rule of RULES) {
+      if (!conditions[rule.id]) missing.push(rule.missing(projection))
     }
     ladder = missing.length === 0 ? "FOUND" : "PROBABLE"
   }
@@ -73,7 +133,6 @@ export function evaluate(projection, { chainState = "match" } = {}) {
   }
 
   const status = STATUS_RANK[requested] <= STATUS_RANK[bounded] ? requested : bounded
-  const lowered = status !== requested
   return {
     status,
     requested,
@@ -83,6 +142,6 @@ export function evaluate(projection, { chainState = "match" } = {}) {
     missing,
     conditions,
     cappedByChain,
-    lowered,
+    lowered: status !== requested,
   }
 }

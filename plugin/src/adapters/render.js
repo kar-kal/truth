@@ -40,10 +40,10 @@ export function renderCase({ loaded, projection, evaluation }) {
   if (projection.evidence.length) {
     lines.push("## Evidence detail")
     lines.push("")
-    lines.push("| id | source | ref | claim | check |")
-    lines.push("| --- | --- | --- | --- | --- |")
+    lines.push("| id | tier | source | ref | claim | check |")
+    lines.push("| --- | --- | --- | --- | --- | --- |")
     for (const entry of projection.evidence) {
-      lines.push("| " + entry.id + " | " + cell(entry.source) + " | " + cell(entry.ref) + " | " + cell(entry.claim) + " | " + cell(entry.provenance?.check) + " |")
+      lines.push("| " + entry.id + " | " + cell(entry.tier) + " | " + cell(entry.source) + " | " + cell(entry.ref) + " | " + cell(entry.claim) + " | " + cell(entry.provenance?.check) + " |")
     }
     lines.push("")
   }

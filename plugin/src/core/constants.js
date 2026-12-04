@@ -1,3 +1,5 @@
+import { LEDGER_COMMANDS } from "./commands.js"
+
 // The engine's vocabulary. Every value is spelled here and nowhere else.
 export const PLUGIN_ID = "truth"
 export const NS = "truth:v2"
@@ -25,11 +27,12 @@ export const CALIBRATION_DECISIONS = Object.freeze(["accept", "override"])
 export const CALIBRATION_DECISION = Object.freeze({ ACCEPT: "accept", OVERRIDE: "override" })
 export const FALSIFY_OUTCOMES = Object.freeze(["survives", "withstood"])
 export const REPLICATION_OUTCOMES = Object.freeze(["confirmed", "refuted"])
+export const EVIDENCE_TIERS = Object.freeze(["L1", "L2", "L3", "L4"])
+export const STRONG_EVIDENCE_TIERS = Object.freeze(["L1", "L2"])
+export const STRONG_EVIDENCE_TYPES = Object.freeze(["factual", "causal", "predictive", "operational"])
 
-// Internal ledger commands (grammar verbs plus the act token that /case act records).
-export const COMMAND_NAMES = Object.freeze([
-  "act", "reanchor", "rereview", "waive", "budget", "overrule", "rollback",
-])
+// Internal ledger commands are derived from the one command table.
+export const COMMAND_NAMES = LEDGER_COMMANDS
 
 export const ENTRY_PREFIX = Object.freeze({
   classification: "L",

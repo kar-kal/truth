@@ -1,7 +1,8 @@
 // The case service: the one place that turns a tool call or a command into a journal
 // append and then reads the ledger back through the one projection.
-import { isAbsolute, join } from "node:path"
-import { caseStore, sidecarHeadStore, CaseError } from "../adapters/casestore.js"
+import { join } from "node:path"
+import { caseStore, sidecarHeadStore } from "../adapters/casestore.js"
+import { assertOverrulable, assertRollbackTarget, assertWaivable } from "../core/ledger.js"
 import { project } from "../core/projection.js"
 import { evaluate } from "../core/policy.js"
 
@@ -37,35 +38,45 @@ export function caseService(deps) {
   }
 
   async function rereview(id, provenance) {
-    const loaded = await store.rereview(id, provenance, stamp())
-    return { state: "ok", ...derive(loaded), waivedIds: loaded.waivedIds }
+    let waivedIds = []
+    const loaded = await store.command(id, "rereview", (entries) => {
+      waivedIds = project(entries).openUnverified.map((entry) => entry.id)
+      return { waivedIds }
+    }, provenance, stamp(), { allowMismatch: true })
+    return { state: "ok", ...derive(loaded), waivedIds }
   }
 
   async function reanchor(id, provenance) {
-    const loaded = await store.reanchor(id, provenance, stamp())
+    const loaded = await store.command(id, "reanchor", {}, provenance, stamp(), { allowMismatch: true })
     return { state: "ok", ...derive(loaded) }
   }
 
   async function waive(id, ids, provenance) {
-    const loaded = await store.waive(id, ids, provenance, stamp())
+    const loaded = await store.command(id, "waive", (entries) => {
+      assertWaivable(entries, ids)
+      return { waivedIds: ids }
+    }, provenance, stamp())
     return { state: "ok", ...derive(loaded) }
   }
 
   async function overrule(id, reviewId, reason, provenance) {
-    const loaded = await store.overrule(id, reviewId, reason, provenance, stamp())
+    const loaded = await store.command(id, "overrule", (entries) => {
+      assertOverrulable(entries, reviewId)
+      return { reviewId, reason }
+    }, provenance, stamp())
     return { state: "ok", ...derive(loaded) }
   }
 
   async function rollback(id, verdictId, provenance) {
-    const loaded = await store.rollback(id, verdictId, provenance, stamp())
+    const loaded = await store.command(id, "rollback", (entries) => {
+      assertRollbackTarget(entries, verdictId)
+      return { verdictId }
+    }, provenance, stamp())
     return { state: "ok", ...derive(loaded) }
   }
 
   async function budgetReset(id, provenance) {
-    const current = await store.read(id)
-    if (!current) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-    const projection = project(current.entries)
-    const loaded = await store.command(id, "budget", { budgetKey: projection.K }, provenance, stamp())
+    const loaded = await store.command(id, "budget", (entries) => ({ budgetKey: project(entries).K }), provenance, stamp())
     return { state: "ok", ...derive(loaded) }
   }
 
@@ -110,5 +121,3 @@ export function caseService(deps) {
     list,
   }
 }
-
-export { isAbsolute }

@@ -52,15 +52,26 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 
 ## 最终目的（验收标准）
 
-- ✅ 测试全绿：27/27（unit + contract + adapters）。
+- ✅ 测试全绿：35/35（unit + contract + adapters + architecture）。
 - ✅ CI 绿：v2 run 47312266908；main run 47312443895（ubuntu-latest / Node 22）。
 - ✅ 安装：文件方式、`curl | sh` 方式、卸载、重复安装幂等（`scripts/install-test.sh`）。
-- ✅ 运行时验收 7/7：注册加载；FOUND 主路径；reviewer 身份/K/复现；CONTESTED→overrule；主模型越权拒绝；安装/卸载；27 测试 + smoke。
+- ✅ 运行时验收 7/7：注册加载；FOUND 主路径；reviewer 身份/K/复现；CONTESTED→overrule；主模型越权拒绝；安装/卸载；35 测试 + smoke。
 - ✅ 已安装副本已更新并与仓库逐文件一致（提交前复核）。
 - ✅ README / scoring 如实描述 v2 与边界。
+
+## v2.1 精炼（2026-12-04，Elegance）
+
+计划见 `V2.1-PLAN.md`。判据：一条理论约束一个机械承担者；一个封闭集合一张表。
+
+- ✅ **E1 理论谓词**：H 必须先于所有 E（账本顺序）；`truth_evidence` 必填 `tier`，事实/因果/预测/操作类需要 L1/L2；评议要求与裁决不同会话，模型可得时记录，不可得记 `null`。
+- ✅ **E2 条件表**：`policy.js` 的八条条件收敛为一张 `RULES` 表；新增架构守卫测试（K/状态单承担者、命令词汇单一定义、依赖向内）。
+- ✅ **E3 命令表与单向追加**：`core/commands.js` 是唯一命令词汇；grammar/constants/schema 派生；`casestore` 收敛为 `withCase` 一条追加路径，领域校验由 `registration/cases` 回调传入；删除 `projectionOf` / `isAbsolute` re-export / `str` export。
+- ✅ **E4 安装瘦身**：只安装 `plugin/src`、`package.json`、`references/`、`scripts/config_edit.py`；不装测试和开发脚本（220K → 180K）。
+- ✅ **E5 验收**：35/35 测试；`scripts/verify.sh` 全绿；v2.1 真实运行时 `case-20261204-b841c5` FOUND（L1 + H 先于 E + 独立会话 reviewer）；CI 待本次推送。
 
 ## 风险与边界（如实披露）
 
 - 同族模型评议的相关性、非中介同意（consent 只记录意图）是已知边界，写入 README；
 - 复现的「按调用内容匹配」若平台 API 不可达，退化为结构校验 + 披露，不伪造核验；
+- v2.1 的 tier 收紧使旧 v2.0 案卷缺 tier 的证据不再计入 validEvidence；v2.0 验收快照保留为历史；
 - `v1-archive` 标签保留旧历史；若要求清除 git 历史，是另一项会改写公开仓库的决定。

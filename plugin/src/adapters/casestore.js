@@ -6,8 +6,7 @@ import { join, dirname } from "node:path"
 import { randomBytes } from "node:crypto"
 import { parseJournal, serializeJournal, JournalError } from "../core/journal.js"
 import { genesisHash, rowHash } from "../core/chain.js"
-import { addCommand, assertOverrulable, assertRollbackTarget, assertWaivable } from "../core/ledger.js"
-import { project } from "../core/projection.js"
+import { addCommand } from "../core/ledger.js"
 
 export class CaseError extends Error {
   constructor(message, code) {
@@ -161,92 +160,48 @@ export function caseStore({ casesDir, headStore, now = () => Date.now(), lock = 
     })
   }
 
-  async function mutate(id, owner, build) {
+  // One append path. Every command mutation re-reads, checks the chain, applies a pure
+  // builder, verifies append-only and saves under the same lock. The caller owns target
+  // validation; this adapter knows nothing about waive/overrule/rollback semantics.
+  async function withCase(id, owner, options, build) {
     return withLock(id, owner, async () => {
       const loaded = await readRaw(id)
       if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state === "broken") throw new CaseError("the case ledger is internally broken at row " + loaded.chain.brokenAt + "; restore it from evidence instead of rewriting it", "CHAIN_BROKEN")
-      if (loaded.chain.state !== "match") throw new CaseError("the case ledger changed outside the write path (" + loaded.chain.state + "); a human /case reanchor or /case rereview must heal it first", "CHAIN_MISMATCH")
+      if (loaded.chain.state === "broken") {
+        throw new CaseError("the case ledger is internally broken at row " + loaded.chain.brokenAt + "; restore it from evidence instead of rewriting it", "CHAIN_BROKEN")
+      }
+      if (!options.allowMismatch && loaded.chain.state !== "match") {
+        throw new CaseError("the case ledger changed outside the write path (" + loaded.chain.state + "); a human /case reanchor or /case rereview must heal it first", "CHAIN_MISMATCH")
+      }
       const next = await build(loaded.entries, loaded)
       await assertAppendOnly(loaded.entries, next)
       const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, head: rows.length ? rows[rows.length - 1].h : genesisHash(loaded.header), count: next.length, state: "match" } }
+      const updated = {
+        ...loaded,
+        entries: next,
+        rows,
+        chain: {
+          ...loaded.chain,
+          ok: true,
+          brokenAt: null,
+          head: rows.length ? rows[rows.length - 1].h : genesisHash(loaded.header),
+          count: next.length,
+          state: "match",
+        },
+      }
       await save(updated)
       return updated
     })
   }
 
-  async function reanchor(id, provenance, at) {
-    return withLock(id, "reanchor", async () => {
-      const loaded = await readRaw(id)
-      if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state === "broken") throw new CaseError("the case ledger is internally broken at row " + loaded.chain.brokenAt + "; re-anchoring would hide tampering", "CHAIN_BROKEN")
-      const next = addCommand(loaded.entries, "reanchor", {}, provenance, at)
-      const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, ok: true, brokenAt: null, head: rows[rows.length - 1].h, count: next.length, state: "match" } }
-      await save(updated)
-      return updated
-    })
+  async function mutate(id, owner, build) {
+    return withCase(id, owner, {}, build)
   }
 
-  async function command(id, name, fields, provenance, at) {
-    return mutate(id, "command:" + name, (entries) => addCommand(entries, name, fields, provenance, at))
-  }
-
-  async function rereview(id, provenance, at) {
-    return withLock(id, "rereview", async () => {
-      const loaded = await readRaw(id)
-      if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state === "broken") throw new CaseError("the case ledger is internally broken at row " + loaded.chain.brokenAt + "; restore it instead of re-anchoring", "CHAIN_BROKEN")
-      const projection = project(loaded.entries)
-      const waivedIds = projection.openUnverified.map((entry) => entry.id)
-      const next = addCommand(loaded.entries, "rereview", { waivedIds }, provenance, at)
-      const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, ok: true, brokenAt: null, head: rows[rows.length - 1].h, count: next.length, state: "match" } }
-      await save(updated)
-      return { ...updated, waivedIds }
-    })
-  }
-
-  async function waive(id, ids, provenance, at) {
-    return withLock(id, "waive", async () => {
-      const loaded = await readRaw(id)
-      if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state !== "match") throw new CaseError("the case ledger changed outside the write path; heal it with /case reanchor first", "CHAIN_MISMATCH")
-      assertWaivable(loaded.entries, ids)
-      const next = addCommand(loaded.entries, "waive", { waivedIds: ids }, provenance, at)
-      const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, head: rows[rows.length - 1].h, count: next.length } }
-      await save(updated)
-      return updated
-    })
-  }
-
-  async function overrule(id, reviewId, reason, provenance, at) {
-    return withLock(id, "overrule", async () => {
-      const loaded = await readRaw(id)
-      if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state !== "match") throw new CaseError("the case ledger changed outside the write path; heal it with /case reanchor first", "CHAIN_MISMATCH")
-      assertOverrulable(loaded.entries, reviewId)
-      const next = addCommand(loaded.entries, "overrule", { reviewId, reason }, provenance, at)
-      const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, head: rows[rows.length - 1].h, count: next.length } }
-      await save(updated)
-      return updated
-    })
-  }
-
-  async function rollback(id, verdictId, provenance, at) {
-    return withLock(id, "rollback", async () => {
-      const loaded = await readRaw(id)
-      if (!loaded) throw new CaseError("Unknown case: " + id, "UNKNOWN_CASE")
-      if (loaded.chain.state !== "match") throw new CaseError("the case ledger changed outside the write path; heal it with /case reanchor first", "CHAIN_MISMATCH")
-      assertRollbackTarget(loaded.entries, verdictId)
-      const next = addCommand(loaded.entries, "rollback", { verdictId }, provenance, at)
-      const rows = rowsFrom(loaded.header, next)
-      const updated = { ...loaded, entries: next, rows, chain: { ...loaded.chain, head: rows[rows.length - 1].h, count: next.length } }
-      await save(updated)
-      return updated
+  async function command(id, name, fields, provenance, at, options = {}) {
+    return withCase(id, options.owner ?? "command:" + name, options, (entries) => {
+      const payload = typeof fields === "function" ? fields(entries) : fields
+      return addCommand(entries, name, payload, provenance, at)
     })
   }
 
@@ -256,7 +211,7 @@ export function caseStore({ casesDir, headStore, now = () => Date.now(), lock = 
     return names.filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3)).filter((id) => CASE_ID.test(id)).sort()
   }
 
-  return { casesDir, listCaseIds, create, read, mutate, reanchor, rereview, waive, overrule, rollback, command }
+  return { casesDir, listCaseIds, create, read, mutate, command }
 }
 
 // A sidecar anchor store for environments without platform storage. It lives beside the

@@ -27,7 +27,8 @@ const ctx = {
 }
 const dispose = await plugin.setup(ctx)
 const call = (name, args, agent = "build") => tools.get(name).execute(args, {
-  sessionID: "ses_smoke", messageID: "msg_" + name, id: "call_" + name, agent,
+  sessionID: agent === "truth-skeptic" ? "ses_smoke_reviewer" : "ses_smoke",
+  messageID: "msg_" + name, id: "call_" + name, agent,
 })
 
 try {
@@ -42,7 +43,7 @@ try {
     prediction: "if all eight conditions hold, the derived status is FOUND",
     testDesign: "read the ledger state only; no external mutation",
   })
-  await call("truth_evidence", { caseId: id, source: "runtime", ref: "/smoke", claim: "the registration and ledger run", accessedAt: new Date().toISOString() })
+  await call("truth_evidence", { caseId: id, source: "runtime", ref: "/smoke", claim: "the registration and ledger run", tier: "L1", accessedAt: new Date().toISOString() })
   await call("truth_falsify", { caseId: id, counterexample: "the ledger rejects a component", outcome: "survives" })
   await call("truth_falsify", { caseId: id, counterexample: "the ledger rejects a component", outcome: "withstood", resolves: "X1" })
   await call("truth_verdict", {

@@ -8,25 +8,29 @@ import { project } from "../src/core/projection.js"
 import { evaluate } from "../src/core/policy.js"
 import { verifyChain, rowHash, genesisHash } from "../src/core/chain.js"
 import { parseJournal, serializeJournal } from "../src/core/journal.js"
+import { parseCommand, USAGE } from "../src/core/grammar.js"
+import { COMMANDS, LEDGER_COMMANDS } from "../src/core/commands.js"
+import { COMMAND_NAMES } from "../src/core/constants.js"
 
-const prov = (check = "verified") => ({
-  origin: "tool", sessionID: "ses_test", messageID: "msg_test", callID: "call_test",
+const prov = (check = "verified", sessionID = "ses_test") => ({
+  origin: "tool", sessionID, messageID: "msg_test", callID: "call_test",
   toolName: "truth_test", inputDigest: "digest", check,
 })
+const reviewProv = (sessionID = "ses_reviewer") => prov("verified", sessionID)
 const at = "2026-12-04T00:00:00.000Z"
 const reviewer = "truth-skeptic"
 const roles = ["truth-skeptic", "truth-advocate"]
 
-function base() {
+function base(tier = "L1", truthType = "factual") {
   let entries = []
-  entries = addClassification(entries, { truthType: "factual", rationale: "runtime behavior of the engine" }, prov(), at)
+  entries = addClassification(entries, { truthType, rationale: "runtime behavior of the engine" }, prov(), at)
   entries = addHypothesis(entries, {
     hypothesis: "the tool is registered",
     prediction: "if registered, /api/tool lists it",
     testDesign: "read the registry only; do not mutate the session",
   }, prov(), at)
   entries = addEvidence(entries, {
-    source: "runtime", ref: "/api/tool", claim: "the registry lists truth_verdict", accessedAt: at,
+    source: "runtime", ref: "/api/tool", claim: "the registry lists truth_verdict", tier, accessedAt: at,
   }, prov(), at)
   entries = addFalsify(entries, { counterexample: "the registry omits it", outcome: "survives" }, prov(), at)
   entries = addFalsify(entries, { counterexample: "the registry omits it", outcome: "withstood", resolves: "X1" }, prov(), at)
@@ -45,7 +49,7 @@ function review(entries, overrides = {}) {
     replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
     ...overrides,
   }
-  return addReview(entries, input, prov(), { reviewer, reviewerIds: roles, at })
+  return addReview(entries, input, reviewProv(), { reviewer, reviewerIds: roles, at })
 }
 
 test("the full evidentiary chain derives FOUND", () => {
@@ -84,7 +88,7 @@ test("a third review by one role on the same K is rejected", () => {
 test("new evidence changes K and invalidates the old support", () => {
   let entries = review(base())
   assert.equal(evaluate(project(entries)).status, "FOUND")
-  entries = addEvidence(entries, { source: "runtime", ref: "/api/tool/2", claim: "independent listing" }, prov(), at)
+  entries = addEvidence(entries, { source: "runtime", ref: "/api/tool/2", claim: "independent listing", tier: "L1" }, prov(), at)
   const p = project(entries)
   assert.equal(p.validEvidence.length, 2)
   assert.equal(evaluate(p).status, "PROBABLE")
@@ -100,7 +104,7 @@ test("overrule lifts a partial challenge without deleting it", () => {
   const k = project(entries).K
   entries = addReview(entries, {
     verdict: "challenge", note: "could not verify /api/tool in this session", reviewedKey: k, partial: true,
-  }, prov(), { reviewer: "truth-advocate", reviewerIds: roles, at })
+  }, reviewProv("ses_advocate"), { reviewer: "truth-advocate", reviewerIds: roles, at })
   assert.equal(evaluate(project(entries)).status, "CONTESTED")
   entries = addCommand(entries, "overrule", { reviewId: "R2", reason: "human checked /api/tool and the challenge is factually wrong" }, prov("verified"), at)
   const p = project(entries)
@@ -147,4 +151,55 @@ test("journal round-trips entries and marks v1 files as legacy", () => {
   assert.equal(parsed.chain.ok, true)
   assert.equal(parsed.entries.length, entries.length)
   assert.throws(() => parseJournal("<!-- truth-case:v1\n{}\n"), /legacy/)
+})
+
+test("the hypothesis must be recorded before the evidence", () => {
+  let entries = base()
+  entries = addHypothesis(entries, {
+    hypothesis: "a later hypothesis",
+    prediction: "it should still fail the order rule",
+    testDesign: "record it after the evidence",
+  }, prov(), at)
+  const d = evaluate(project(entries))
+  assert.equal(d.conditions[2], false)
+  assert.equal(d.status, "PROBABLE")
+  assert.match(d.missing.join(" "), /after evidence/)
+})
+
+test("evidence tier is required and factual cases need L1/L2", () => {
+  assert.throws(() => addEvidence([], {
+    source: "runtime", ref: "/api", claim: "no tier",
+  }, prov(), at), /tier/)
+  let entries = review(base("L4"))
+  const factual = evaluate(project(entries))
+  assert.equal(factual.conditions[1], false)
+  assert.match(factual.missing.join(" "), /L1\/L2/)
+  entries = review(base("L4", "normative"))
+  assert.equal(evaluate(project(entries)).conditions[1], true)
+})
+
+test("a review from the verdict session is not independent", () => {
+  let entries = base()
+  const current = project(entries)
+  entries = addReview(entries, {
+    verdict: "support", note: "checked /api/tool from the same session", reviewedKey: current.K,
+    replication: { call: "read", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+  }, prov("verified", "ses_test"), { reviewer, reviewerIds: roles, at })
+  const d = evaluate(project(entries))
+  assert.equal(d.conditions[5], false)
+  assert.equal(d.conditions[3], false)
+  assert.match(d.missing.join(" "), /independent/)
+})
+
+test("the command table is the only command vocabulary", () => {
+  assert.deepEqual([...COMMAND_NAMES], [...LEDGER_COMMANDS])
+  for (const name of Object.keys(COMMANDS)) assert.match(USAGE, new RegExp("/case " + name))
+  assert.deepEqual(parseCommand("show case-20261204-abc123"), { kind: "show", caseId: "case-20261204-abc123" })
+  assert.deepEqual(parseCommand("/case budget reset case-20261204-abc123"), { kind: "budget", caseId: "case-20261204-abc123" })
+  assert.deepEqual(parseCommand("overrule case-20261204-abc123 R2 the human checked /path"), {
+    kind: "overrule", caseId: "case-20261204-abc123", reviewId: "R2", reason: "the human checked /path",
+  })
+  assert.deepEqual(parseCommand("open ledger"), { kind: "open", question: "ledger" })
+  assert.equal(parseCommand("show").kind, "usage")
+  assert.equal(parseCommand("act case-20261204-abc123 publish").kind, "act")
 })
