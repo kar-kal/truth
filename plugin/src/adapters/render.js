@@ -1,6 +1,7 @@
 // adapters/render.js — the readable view below the canonical JSON (AD-1). Formatting
 // only: no derivation, no I/O beyond what is handed in.
 import { contentDigest } from "../core/entries.js"
+import { currentK } from "../core/derive.js"
 
 export function renderCaseView(record, derived) {
   const out = []
@@ -9,6 +10,7 @@ export function renderCaseView(record, derived) {
   out.push("Question: " + record.question)
   out.push("Opened: " + record.createdAt)
   if (derived) out.push("Derived status: " + derived.status + (derived.cappedByChain ? " (capped by chain state)" : ""))
+  out.push("Content key K: " + currentK(record.entries))
   const by = (kind) => (record.entries ?? []).filter((e) => e.kind === kind)
   const ev = by("evidence")
   if (ev.length) {
@@ -30,6 +32,11 @@ export function renderCaseView(record, derived) {
   if (verdicts.length) {
     const v = verdicts[verdicts.length - 1]
     out.push("", "## Verdict (current)", "", "- " + v.claim, "- Confidence: " + v.confidence + ", requested: " + v.status, "- Falsification: " + v.falsificationTest)
+  }
+  const reps = by("replication")
+  if (reps.length) {
+    out.push("", "## Replications")
+    for (const r of reps) out.push("- " + r.id + (r.independent === false ? " (not independent)" : "") + " — " + r.method + ": " + r.result)
   }
   const reviews = by("review")
   if (reviews.length) {

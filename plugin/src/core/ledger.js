@@ -12,7 +12,7 @@ export function ledgerError(message) {
   return e
 }
 
-const PREFIX = { evidence: "E", falsify: "X", hypothesis: "H", verdict: "V", review: "R", command: "C" }
+const PREFIX = { evidence: "E", falsify: "X", hypothesis: "H", verdict: "V", review: "R", command: "C", classification: "L", consent: "N", calibration: "T", replication: "P" }
 const CHECKS = ["verified", "unverified", "legacy"]
 
 const str = (v) => typeof v === "string" && v.trim().length > 0
@@ -152,4 +152,34 @@ export function recordRereview(entries, input, provenance, at2) {
 
 export function digestEntry(entry) {
   return digest(entry)
+}
+
+export function addClassification(entries, input, provenance, at2) {
+  if (!str(input.truthType) || !str(input.rationale)) throw ledgerError("classification needs a truthType and a rationale")
+  return append(entries, { id: mint(entries, "classification"), kind: "classification", truthType: input.truthType, rationale: input.rationale, at: at(at2), provenance })
+}
+
+// The investigator's own second-path verification. It is a record, not an AD-4
+// replication: the replication that satisfies FOUND is a reviewer-entry field.
+export function addReplication(entries, input, provenance, at2) {
+  if (!str(input.method) || !str(input.result)) throw ledgerError("replication needs method and result")
+  const entry = { id: mint(entries, "replication"), kind: "replication", method: input.method, result: input.result, at: at(at2), provenance }
+  if (input.independent !== undefined) entry.independent = input.independent
+  if (str(input.note)) entry.note = input.note
+  return append(entries, entry)
+}
+
+// Consent and calibration are model-mediated in the default flow (AD-5): the engine
+// marks them itself and never accepts a human-origin marker as input. A4 pins this.
+export function addConsent(entries, input, at2) {
+  if (!str(input.action) || !str(input.token) || !str(input.decision)) throw ledgerError("consent needs an action, a token and a decision")
+  return append(entries, { id: mint(entries, "consent"), kind: "consent", action: input.action, token: input.token, decision: input.decision, flow: "model-mediated", at: at(at2) })
+}
+
+export function addCalibrate(entries, input, at2) {
+  if (!str(input.decision)) throw ledgerError("calibration needs a decision")
+  if (!entries.some((e) => e.kind === "verdict")) throw ledgerError("cannot calibrate a case without a verdict")
+  const entry = { id: mint(entries, "calibration"), kind: "calibration", decision: input.decision, flow: "model-mediated", at: at(at2) }
+  if (str(input.note)) entry.note = input.note
+  return append(entries, entry)
 }

@@ -23,6 +23,11 @@ export const DEFAULTS = Object.freeze({
   ledgerLimit: 10,
   // Random bytes behind a consent token (shown to the human as hex).
   approvalBytes: 32,
+  // How much lease must remain before a commit; a commit renews first when short (AD-8).
+  commitBudgetMs: 5000,
+  // Pending external actions expire after this long; a stale consent question must not
+  // sit forever (AD-5).
+  pendingActionTtlMs: 900000,
 })
 
 // Bounds. Each has a reason; do not change a bound without changing its reason.
@@ -33,6 +38,8 @@ const BOUNDS = Object.freeze({
   "lock.pollMs": [5, 1000], // below 5 ms the lock file is re-read faster than most filesystems update it; a second between polls is the slowest useful
   ledgerLimit: [1, 1000], // 0 would print nothing; nobody reads more than a thousand ledger lines at once
   approvalBytes: [16, 256], // 16 bytes = 128 bits, the floor for a token nobody can guess; past 256 bytes it only gets harder to copy by hand
+  commitBudgetMs: [500, 60000], // below 500 ms even a fast save can outrun the remaining lease; past a minute the budget is a second lease in disguise
+  pendingActionTtlMs: [60000, 86400000], // a consent question older than a day is stale; a minute is no time to answer at all
 })
 
 export class ConfigError extends Error {
@@ -73,6 +80,8 @@ export function resolveConfig(options) {
     casesDir: given.casesDir === undefined ? DEFAULTS.casesDir : given.casesDir,
     ledgerLimit: given.ledgerLimit === undefined ? DEFAULTS.ledgerLimit : given.ledgerLimit,
     approvalBytes: given.approvalBytes === undefined ? DEFAULTS.approvalBytes : given.approvalBytes,
+    commitBudgetMs: given.commitBudgetMs === undefined ? DEFAULTS.commitBudgetMs : given.commitBudgetMs,
+    pendingActionTtlMs: given.pendingActionTtlMs === undefined ? DEFAULTS.pendingActionTtlMs : given.pendingActionTtlMs,
   }
 
   if (config.reviewerSteps !== null) integer(config.reviewerSteps, "reviewerSteps")
@@ -90,6 +99,8 @@ export function resolveConfig(options) {
   }
   integer(config.ledgerLimit, "ledgerLimit")
   integer(config.approvalBytes, "approvalBytes")
+  integer(config.commitBudgetMs, "commitBudgetMs")
+  integer(config.pendingActionTtlMs, "pendingActionTtlMs")
 
   return Object.freeze({ ...config, lock: Object.freeze(config.lock) })
 }

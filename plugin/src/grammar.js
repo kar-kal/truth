@@ -8,6 +8,7 @@ const VERBS = Object.freeze({
   ledger: { args: [], help: "list cases, streak and badges" },
   rules: { args: [], help: "show the detective rulebook" },
   verify: { args: ["<caseID>"], help: "re-verify a case with both reviewers" },
+  rereview: { args: ["<caseID>"], help: "human: waive unverified entries, reset the review budget, re-anchor the chain" },
   act: { args: ["<caseID>", "<action description>"], help: "request consent for an external action" },
   open: { args: ["<reserved word>", "…"], help: "the same, for a task that starts with a reserved word" },
 })
@@ -51,6 +52,7 @@ export function parseCommand(text) {
   if (!rest.length || !CASE_ID.test(rest[0])) return { kind: "usage", expected: formOf(head) }
   const caseId = rest[0]
   if (head === "verify") return rest.length === 1 ? { kind: "verify", caseId } : { kind: "usage", expected: formOf(head) }
+  if (head === "rereview") return rest.length === 1 ? { kind: "rereview", caseId } : { kind: "usage", expected: formOf(head) }
   const action = restText.slice(caseId.length).trim()
   return action ? { kind: "act", caseId, action } : { kind: "usage", expected: formOf(head) }
 }

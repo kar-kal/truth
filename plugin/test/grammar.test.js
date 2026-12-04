@@ -33,6 +33,12 @@ test("verify takes exactly one well-formed case id", () => {
   assert.deepEqual(parseCommand(`verify ${id} extra`), { kind: "usage", expected: "/case verify <caseID>" })
 })
 
+test("rereview takes exactly one well-formed case id", () => {
+  assert.deepEqual(parseCommand(`rereview ${id}`), { kind: "rereview", caseId: id })
+  assert.deepEqual(parseCommand("rereview"), { kind: "usage", expected: "/case rereview <caseID>" })
+  assert.deepEqual(parseCommand(`rereview ${id} extra`), { kind: "usage", expected: "/case rereview <caseID>" })
+})
+
 test("act takes a case id and everything after it as the action", () => {
   assert.deepEqual(parseCommand(`act ${id} push the branch`), { kind: "act", caseId: id, action: "push the branch" })
   assert.deepEqual(parseCommand(`act ${id}  run   the tests `), { kind: "act", caseId: id, action: "run   the tests" })
@@ -56,9 +62,9 @@ test("a bare case id never opens a case", () => {
 })
 
 test("usage and the command summary come from the same table as the parser", () => {
-  for (const form of ["/case <task description>", "/case ledger", "/case rules", "/case verify <caseID>", "/case act <caseID> <action description>", "/case open <reserved word> …"]) {
+  for (const form of ["/case <task description>", "/case ledger", "/case rules", "/case verify <caseID>", "/case rereview <caseID>", "/case act <caseID> <action description>", "/case open <reserved word> …"]) {
     assert.ok(USAGE.includes(form), `usage should mention ${form}`)
     assert.ok(SUMMARY.includes(form), `the command description should mention ${form}`)
   }
-  assert.equal(USAGE.split("\n").length, 7, "one header plus one line per form")
+  assert.equal(USAGE.split("\n").length, 8, "one header plus one line per form")
 })
