@@ -7,17 +7,18 @@ import { DIRECTIVE } from "../src/constants.js"
 import { SUMMARY, USAGE } from "../src/grammar.js"
 import { RULES_DIR, RULE_FILES, readRules } from "../src/rules.js"
 import { REVIEWER_ROLES } from "../src/roles.js"
-import { makeHarness, openCase } from "./helpers/harness.js"
+import { makeEngine } from "./helpers/registration-harness.js"
 
 // Everything a model reads. Each entry is one "source"; a rule may live in at most one of them.
 async function sources(t) {
-  const h = await makeHarness(t)
-  const caseId = await openCase(h, "why did the build break?")
-  const investigate = h.prompts.at(-1)
-  await h.run(`verify ${caseId}`)
-  const verify = h.prompts.at(-1)
-  await h.run(`act ${caseId} push the branch`)
-  const act = h.prompts.at(-1)
+  const eng = await makeEngine(t)
+  await eng.runCommand("why did the build break?")
+  const investigate = eng.prompts.at(-1)
+  const caseId = investigate.match(/case-\d{8}-[a-z0-9]+/)[0]
+  await eng.runCommand(`verify ${caseId}`)
+  const verify = eng.prompts.at(-1)
+  await eng.runCommand(`act ${caseId} push the branch`)
+  const act = eng.prompts.at(-1)
   const [scoring, playbooks] = await Promise.all(RULE_FILES.map((file) => readFile(join(RULES_DIR, file), "utf8")))
   const missing = await mkdtemp(join(tmpdir(), "truth-norules-"))
   t.after(() => rm(missing, { recursive: true, force: true }))
@@ -25,7 +26,7 @@ async function sources(t) {
     directive: DIRECTIVE,
     casePrompts: [investigate, verify, act].join("\n"),
     reviewers: REVIEWER_ROLES.map((role) => role.system).join("\n"),
-    toolDescriptions: Object.values(h.tools).map((tool) => `${tool.name}: ${tool.description}`).join("\n"),
+    toolDescriptions: eng.tools.map((tool) => `${tool.name}: ${tool.description}`).join("\n"),
     usage: [SUMMARY, USAGE].join("\n"),
     scoring,
     playbooks,

@@ -28,10 +28,18 @@ export async function defineCommand(ctx, deps, cases) {
         if (parsed.kind === "ledger") {
           const ids = await cases.listCaseIds()
           const lines = ["TRUTH LEDGER · " + cases.casesDir, "cases: " + ids.length]
+          let legacy = 0
           for (const id of ids.slice(-deps.config.ledgerLimit).reverse()) {
-            const loaded = await loadCase(cases.casesDir, id, { headStore: deps.headStore })
+            let loaded
+            try {
+              loaded = await loadCase(cases.casesDir, id, { headStore: deps.headStore })
+            } catch {
+              legacy += 1
+              continue
+            }
             lines.push("- " + id + " · derived=" + (loaded ? loaded.derived.status : "?") + " · entries=" + (loaded ? loaded.record.entries.length : 0))
           }
+          if (legacy) lines.push("(skipped " + legacy + " legacy case file(s) from the previous engine; they migrate only on the owner's request)")
           return say(lines.join("\n"))
         }
 

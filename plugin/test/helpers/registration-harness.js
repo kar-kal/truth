@@ -13,6 +13,7 @@ export async function makeEngine(t) {
   const prompts = []
   const tools = []
   const commandDefs = []
+  const hooks = []
   const ctx = {
     options: {},
     location: { directory, project: "proj-reg" },
@@ -25,7 +26,10 @@ export async function makeEngine(t) {
     agent: { transform: async (edit) => { edit({ update: () => {} }); return { dispose() {} } } },
     command: { transform: async (edit) => { edit({ add: (d) => commandDefs.push(d) }); return { dispose() {} } } },
     session: {
-      hook: async () => ({ dispose() {} }),
+      hook: async (name, handler) => {
+        hooks.push({ name, handler })
+        return { dispose() {} }
+      },
       synthetic: async (m) => { synthetic.push(m.text) },
       prompt: async (m) => { prompts.push(m.text) },
     },
@@ -37,6 +41,7 @@ export async function makeEngine(t) {
     synthetic,
     prompts,
     tools,
+    hooks,
     command: commandDefs[0],
     casesDir: join(directory, ".opencode", "cases"),
     toolByName: (name) => tools.find((x) => x.name === name),

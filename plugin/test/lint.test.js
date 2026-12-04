@@ -36,14 +36,27 @@ test("nothing names a developer's home directory", async () => {
 
 test("every module is reachable from the entry point", async () => {
   const seen = new Set()
+  const within = (path) => path.startsWith(join(root, "plugin/src"))
   async function visit(path) {
-    if (seen.has(path)) return
+    if (seen.has(path) || !within(path)) return
     seen.add(path)
     const source = await readFile(path, "utf8")
-    for (const [, specifier] of source.matchAll(/from\s+["'](\.\/[^"']+)["']/g)) await visit(join(dirname(path), specifier))
+    // The layered layout (AD-2) crosses directories: ./ siblings and ../core/ parents.
+    for (const [, specifier] of source.matchAll(/from\s+["'](\.[^"']+)["']/g)) await visit(join(dirname(path), specifier))
   }
   await visit(join(root, "plugin/src/index.js"))
   const onDisk = (await readdir(join(root, "plugin/src"))).filter((name) => name.endsWith(".js"))
+  const dirs = ["core", "adapters", "registration"]
+  for (const dir of dirs) {
+    for (const name of (await readdir(join(root, "plugin/src", dir))).filter((name) => name.endsWith(".js"))) {
+      // migrate.js is the documented exception (A10/AD-1): the assembly must never call
+      // the migration, so it is unreachable until the owner asks for it.
+      if (dir === "adapters" && name === "migrate.js") continue
+      if (!seen.has(join(root, "plugin/src", dir, name))) {
+        assert.deepEqual([dir + "/" + name + " is an orphan"], [], "orphan modules help nobody")
+      }
+    }
+  }
   assert.deepEqual(onDisk.filter((name) => !seen.has(join(root, "plugin/src", name))), [], "orphan modules help nobody")
 })
 
