@@ -7,6 +7,11 @@ set -eu
 start_scenario reverify
 CASE=${TRUTH_REVERIFY_CASE:-$(latest_verdict_case)}
 [ -n "$CASE" ] || fail "no adjudicated case to re-verify; set TRUTH_REVERIFY_CASE"
+# The review budget is per (role, content key): a case whose reviewers already spent
+# their two reviews cannot gain more at the same key. The scenario plays the human and
+# runs the healing command first — /case rereview zeroes the budget at the current key
+# and re-anchors the chain.
+run_case "$SESSION" "rereview $CASE"
 BEFORE=$(file_mtime "$(case_file "$CASE")")
 run_case "$SESSION" "verify $CASE"
 wait_until "$CASE to be re-verified (a case the plugin no longer lists answers Unknown case and never changes)" \

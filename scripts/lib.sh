@@ -120,7 +120,7 @@ has_peer_reviews() {
 
 has_changed_since() {
   session_alive "$3" || fail "session $3 went away while $1 was being re-verified"
-  [ "$(file_mtime "$(case_file "$1")")" -gt "$2" ] && grep -q '^status: verdict' "$(case_file "$1")"
+  [ "$(file_mtime "$(case_file "$1")")" -gt "$2" ] && grep -q '"kind":"verdict"' "$(case_file "$1")"
 }
 
 # wait_until DESCRIPTION CHECK [ARG]...: re-run CHECK until it succeeds; give up loudly at TRUTH_TIMEOUT_S
