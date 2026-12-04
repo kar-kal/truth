@@ -1,6 +1,6 @@
 # Scoring and Verdict Rules
 
-The policy of the v2.3 engine. The ledger derives the status; a model may request one,
+The policy of the v2.4 engine. The ledger derives the status; a model may request one,
 but it cannot write one directly.
 
 ## Choosing a case and depth
@@ -33,6 +33,34 @@ recorded in the ledger; a claim does not become L1 because a tool call was verif
 An entry recorded without a complete tool provenance is marked `unverified` and blocks
 `FOUND` until a human waives it or the evidence is recorded again.
 
+## Proof artifacts and replay
+
+Evidence may carry an `artifact`:
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `file`, `script`, `url` or `command` |
+| `locator` | path, URL or command reference |
+| `sha256` | content hash (required and verified for `file`/`script`) |
+| `command`, `exitCode`, `environment` | how the artifact was produced |
+| `outputSha256` | hash of the observed output |
+| `check` | `verified` for a matched local hash, `external` otherwise |
+
+A reviewer replication may carry a `replay` block:
+
+| Field | Meaning |
+| --- | --- |
+| `command` | what the reviewer ran |
+| `exitCode` | observed exit code |
+| `outputSha256` | hash of the observed output |
+| `matched` | whether the output matched the prediction |
+| `outputRef` | optional local file the engine hashes at write time |
+
+`FOUND` condition 3 accepts only `replication.check = replayed` with
+`replay.matched = true` and an output hash. A declared replication remains a
+`PROBABLE` review. The engine verifies content and output hashes; it does not execute
+arbitrary scripts.
+
 ## Truth types
 
 A case opens as `unknown`. Its truthType is decided from the question and the evidence,
@@ -52,7 +80,7 @@ the current hypothesis, every evidence and counterexample entry, and the current
 | --- | --- |
 | 1 | A classification exists, plus valid evidence (verified, source, ref, claim, tier). `factual`/`causal`/`predictive`/`operational` cases need at least one L1/L2 source; `normative`/`generative` may rely on L4. |
 | 2 | The latest hypothesis precedes all evidence, has an IF-THEN prediction and a read-only test design, and the verdict's `predictionOutcome` is `confirmed`. |
-| 3 | A verified, non-partial peer replication from a different session than the verdict, bound to K, with `outcome: confirmed`. The investigator's own replication does not count. |
+| 3 | A verified, non-partial peer replication from a different session than the verdict, bound to K, with `outcome: confirmed` and `check: replayed` (matched output hash). The investigator's own replication does not count. |
 | 4 | At least one counterexample was considered. |
 | 5 | A verified, non-partial support review from a different session than the verdict, bound to K. |
 | 6 | No active challenge: no challenge that is not superseded, lifted, waived or overruled. |
@@ -132,9 +160,9 @@ dates, recent events, or any claim the repo alone cannot decide.
 
 ## Known limits
 
-- Reviewer replication is structurally checked and K-bound; the ledger does not replay
-  the reviewer's session transcript. `replication.check` is `declared` unless a platform
-  adapter can verify it, and the status never pretends otherwise.
+- The engine verifies artifact and replay output hashes; it does not execute arbitrary
+  scripts or replay the reviewer's session transcript. A declared replication remains
+  `PROBABLE`; a matched replay with hashes is required for `FOUND`.
 - Reviewer independence is session-level and role-level. The engine cannot detect two
   models sharing the same training blind spots.
 

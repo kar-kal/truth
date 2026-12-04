@@ -3,7 +3,7 @@
 A truth engine for coding sessions. A claim enters as a case; evidence,
 counterexamples, replication and independent review are recorded in a ledger; the
 ledger derives `INSUFFICIENT`, `CONTESTED`, `PROBABLE` or `FOUND`. The model records
-facts; it does not write the status. Current release: **v2.3.0**.
+facts; it does not write the status. Current release: **v2.4.0**.
 
 ## Quick start
 
@@ -62,7 +62,9 @@ bound; every unmet condition is named. The full policy is
 | The ledger is tamper-evident | Every row hashes the previous row; the head is anchored outside the file; a mismatch caps the result at `PROBABLE` |
 | Evidence has a grade and an order | Every evidence entry carries `tier: L1–L4`; the hypothesis must precede all evidence |
 | Review is independent in identity and session | Reviewers may only call `truth_peer_review`; conditions 3 and 5 require a different session from the verdict |
+| Replication is replayed | `FOUND` requires a matched replay with an output hash, not a declared replication |
 | Fabricated resolutions fail | A `withstood` counterexample must name an existing `survives` entry |
+| Proof is artifact-hashed | Local file/script artifacts are hashed at write time; a mismatch is rejected |
 | A stuck case has a human exit | `reanchor`, `waive`, `budget reset`, `overrule`, `rollback`; every command is appended with its reason |
 
 ## Commands
@@ -121,8 +123,9 @@ gaps are in [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 - **Reviewer independence is institutional, not cognitive.** Separate roles and
   sessions can still share a model family; the engine cannot detect correlated blind
   spots. Model lineage is recorded when the platform exposes it.
-- **Replication is structurally checked, not replayed.** `call`, `outputRef`,
-  `predicted` and `outcome` are checked for shape and K binding, not re-executed.
+- **Replication is artifact-hashed, not auto-executed.** `FOUND` requires a matched
+  `replay` with an output hash; the engine verifies hashes but does not run the command
+  or read the reviewer's transcript.
 - **Consent is model-mediated.** The engine records the human's decision; it does not
   intercept the external action.
 - **v1 cases are read-only.** Legacy files are skipped; migration is manual and

@@ -10,7 +10,7 @@ sh scripts/verify.sh
 
 The script runs:
 
-1. `node --test plugin/test/*.test.js` — 36 tests: core logic, adapters, registration
+1. `node --test plugin/test/*.test.js` — 39 tests: core logic, adapters, registration
    contracts and architecture guards;
 2. `node scripts/smoke.mjs` — a full case through the real registration, from empty
    ledger to `FOUND`;
@@ -81,6 +81,21 @@ UX-only change: one investigation entry, depth proposed by the model and confirm
 the user, and `/case verify` retired. The ledger, tools, conditions and K are unchanged.
 Prompt regression tests cover the depth gate; the v2.1 acceptance case still derives
 `FOUND`.
+
+### v2.4: proof artifacts and replayed replication
+
+Case `case-20261204-80fa5f`, snapshot
+[`runtime-acceptance-case-20261204-80fa5f.md`](runtime-acceptance-case-20261204-80fa5f.md).
+
+- Evidence carried a `file` artifact for `plugin/package.json` with a verified SHA-256.
+- A real `truth-skeptic` recorded support with a `replay` whose `outputRef` was the same
+  local file. The engine hashed the replay output, filled `outputSha256`, and matched it
+  against the recorded artifact; `check` became `replayed`.
+- The case reached `FOUND` with all eight conditions true.
+- This is a file replay, not an arbitrary script execution: the engine verifies hashes,
+  it does not run the reviewer's command.
+
+The v2.1/v2.3 snapshots predate the replay requirement and remain historical records.
 
 ## What is not verified
 

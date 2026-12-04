@@ -66,6 +66,7 @@ export function addEvidence(entries, input, provenance, at) {
     ...(input.accessedAt ? { accessedAt: input.accessedAt } : {}),
     ...(input.version ? { version: input.version } : {}),
     ...(input.caseRef ? { caseRef: input.caseRef } : {}),
+    ...(input.artifact ? { artifact: input.artifact } : {}),
   }, provenance, at)
 }
 
@@ -143,8 +144,16 @@ export function addReview(entries, input, provenance, options) {
       throw new LedgerError("addresses must name the role's own partial review or challenge")
     }
   }
+  if (input.replication?.replay?.matched === true && !str(input.replication.replay.outputSha256)) {
+    throw new LedgerError("a matched replay needs outputSha256 (the hash of the observed output)")
+  }
   const replication = input.replication
-    ? { ...input.replication, check: input.replication.check ?? "declared" }
+    ? {
+        ...input.replication,
+        check: input.replication.replay
+          ? (input.replication.replay.matched === true ? "replayed" : "unverified")
+          : "declared",
+      }
     : undefined
   return append(entries, "review", {
     verdict: input.verdict,

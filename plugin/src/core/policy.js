@@ -9,11 +9,20 @@ const independentSession = (projection, review) => {
   return typeof reviewer === "string" && typeof author === "string" && reviewer !== author
 }
 
+const replayMatchesArtifact = (projection, review) => {
+  const hash = review.replication?.replay?.outputSha256
+  if (!hash) return false
+  return projection.evidence.some((entry) => entry.artifact
+    && (entry.artifact.sha256 === hash || entry.artifact.outputSha256 === hash))
+}
+
 const confirmedReplication = (projection, review) => projection.verified(review)
   && review.partial !== true
   && review.reviewedKey === projection.K
   && review.replication?.outcome === "confirmed"
-  && review.replication?.check !== "unverified"
+  && review.replication?.check === "replayed"
+  && review.replication?.replay?.matched === true
+  && replayMatchesArtifact(projection, review)
   && independentSession(projection, review)
 
 const supportingReview = (projection, review) => projection.verified(review)
@@ -59,7 +68,7 @@ export const RULES = Object.freeze([
   {
     id: 3,
     test: (projection) => projection.reviews.some((review) => confirmedReplication(projection, review)),
-    missing: () => "condition 3: no verified, independent peer replication confirmed on the current content key",
+    missing: () => "condition 3: no verified, independent, replayed peer replication whose output hash matches a recorded artifact on the current content key",
   },
   {
     id: 4,

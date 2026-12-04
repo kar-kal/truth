@@ -45,7 +45,7 @@ never stored in the case file.
 
 - the latest classification (truthType + rationale);
 - the latest hypothesis (statement, prediction, test design and optional notes);
-- every evidence entry (source, ref, claim, tier, timestamp, version, cited case);
+- every evidence entry (source, ref, claim, tier, timestamp, version, cited case, artifact hash);
 - every counterexample entry (counterexample, outcome, resolution);
 - the current verdict (claim, confidence, requested status, falsification test,
   prediction outcome).
@@ -72,6 +72,17 @@ cannot be re-anchored; only an anchor mismatch can.
 
 **Derived views are never stored.** `/case show` renders status, missing conditions,
 chain, K and entries on demand.
+
+## Proof artifacts
+
+Evidence may carry an `artifact` with a locator and content hash. Local `file`/`script`
+artifacts are hashed at write time; a mismatch is rejected. URL/command artifacts are
+marked `external` and must be re-checked by a reviewer.
+
+A reviewer replication may carry a `replay` with the command, exit code, output hash and
+`matched`. Condition 3 accepts only `check: replayed`, `matched: true`, and an output
+hash that equals a recorded artifact's `sha256` or `outputSha256`. The engine verifies
+hashes; it does not execute arbitrary scripts.
 
 ## Case file format
 

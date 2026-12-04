@@ -27,6 +27,7 @@ export default {
     const deps = {
       config,
       casesDir,
+      locationDir,
       reviewerIds: REVIEWER_IDS,
       now: () => Date.now(),
       headStore,

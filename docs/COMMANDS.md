@@ -40,17 +40,37 @@ subcommands above do not start investigations.
 | --- | --- | --- |
 | `truth_classify` | set the truthType | `truthType`, `rationale` |
 | `truth_hypothesis` | record a testable hypothesis | `hypothesis`, `prediction`, `testDesign` |
-| `truth_evidence` | attach evidence | `source`, `ref`, `claim`, `tier` (`L1–L4`) |
+| `truth_evidence` | attach evidence | `source`, `ref`, `claim`, `tier` (`L1–L4`); optional `artifact` |
 | `truth_falsify` | record a counterexample or its resolution | `counterexample`, `outcome` (`survives`/`withstood`), `resolves` |
 | `truth_replicate` | record the investigator's own second path | `method`, `result` |
 | `truth_verdict` | record the requested verdict | `claim`, `confidence`, `status`, `falsificationTest`, `predictionOutcome` |
-| `truth_peer_review` | record one independent review | `verdict`, `note`, `reviewedKey`; optional `partial`, `addresses`, `replication` |
+| `truth_peer_review` | record one independent review | `verdict`, `note`, `reviewedKey`; optional `partial`, `addresses`, `replication` (with `replay` for `FOUND`) |
 | `truth_calibrate` | record human acceptance or override | `decision`, `note`, `action` |
 | `truth_consent` | record a decision on a pending action | `action`, `token`, `decision` |
 
 Tool input is schema-checked and append-only. Reviewers may call only
 `truth_peer_review`; every other truth tool is rejected for them. A review whose
 `reviewedKey` is not the current K is rejected with the current K.
+
+## Proof artifacts
+
+`truth_evidence` may include an `artifact`:
+
+- `kind`: `file`, `script`, `url` or `command`
+- `locator`: path, URL or command reference
+- `sha256`: content hash; required and verified for local `file`/`script`
+- `command`, `exitCode`, `environment`: how it was produced
+- `outputSha256`: hash of the observed output
+
+A reviewer replication may include a `replay`:
+
+- `command`, `exitCode`: what the reviewer ran
+- `outputSha256`: hash of the observed output
+- `matched`: whether it matched the prediction
+- `outputRef`: optional local file hashed by the engine at write time
+
+`FOUND` condition 3 accepts only `check: replayed` with `matched: true` and an output
+hash that matches a recorded artifact. A declared replication remains `PROBABLE`.
 
 `truth_evidence` accepts `source: "case:<id>"` to cite a prior case. The evidence entry
 records that case's K and derived status at citation time; a case cannot cite itself.

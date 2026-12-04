@@ -1,6 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import plugin from "../src/index.js"
@@ -77,7 +78,11 @@ async function buildEvidence(h, id) {
     prediction: "if registered, the registry lists truth_verdict",
     testDesign: "read /api/tool only; do not mutate the session",
   })
-  await h.call("truth_evidence", { caseId: id, source: "runtime", ref: "/api/tool", claim: "registry lists truth_verdict", tier: "L1", accessedAt: "2026-12-04T00:00:00.000Z" })
+  await h.call("truth_evidence", {
+    caseId: id, source: "runtime", ref: "/api/tool", claim: "registry lists truth_verdict", tier: "L1",
+    accessedAt: "2026-12-04T00:00:00.000Z",
+    artifact: { kind: "command", locator: "/api/tool", sha256: "a".repeat(64) },
+  })
   await h.call("truth_falsify", { caseId: id, counterexample: "the registry omits it", outcome: "survives" })
   await h.call("truth_falsify", { caseId: id, counterexample: "the registry omits it", outcome: "withstood", resolves: "X1" })
   await h.call("truth_verdict", {
@@ -108,7 +113,7 @@ test("the full tool path derives FOUND and /case show renders it", async () => {
   const review = await h.call("truth_peer_review", {
     caseId: id, verdict: "support", note: "checked /api/tool and /plugin/src/registration/tools.js",
     reviewedKey: key,
-    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed", replay: { command: "read /api/tool", exitCode: 0, outputSha256: "a".repeat(64), matched: true } },
   }, "truth-skeptic")
   assert.match(review.content, /Derived status: FOUND/)
   await h.command("/case show " + id)
@@ -144,7 +149,7 @@ test("overrule heals an otherwise permanent partial-challenge cap", async () => 
   let key = (await h.read(id)).projection.K
   await h.call("truth_peer_review", {
     caseId: id, verdict: "support", note: "checked /api/tool", reviewedKey: key,
-    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed", replay: { command: "read /api/tool", exitCode: 0, outputSha256: "a".repeat(64), matched: true } },
   }, "truth-skeptic")
   key = (await h.read(id)).projection.K
   const challenge = await h.call("truth_peer_review", {
@@ -252,6 +257,30 @@ test("the open prompt triages depth and starts reviewers only after confirmation
   assert.match(prompt, /background result/)
   await h.command("verify " + id)
   assert.match(h.state.synthetic.at(-1), /retired/)
+  await h.dispose()
+  await rm(h.dir, { recursive: true, force: true })
+})
+
+test("a local artifact is hashed and a mismatch is rejected", async () => {
+  const h = await harness()
+  const id = await openCase(h)
+  const content = "proof snapshot\n"
+  await writeFile(join(h.dir, "proof.txt"), content)
+  const hash = createHash("sha256").update(content).digest("hex")
+  const ok = await h.call("truth_evidence", {
+    caseId: id, source: "file", ref: "proof.txt", claim: "the proof file exists", tier: "L1",
+    artifact: { kind: "file", locator: "proof.txt", sha256: hash },
+  })
+  assert.match(ok.content, /recorded/)
+  const loaded = await h.read(id)
+  const entry = loaded.entries.find((value) => value.kind === "evidence")
+  assert.equal(entry.artifact.check, "verified")
+  assert.equal(entry.artifact.sha256, hash)
+  const bad = await h.call("truth_evidence", {
+    caseId: id, source: "file", ref: "proof.txt", claim: "the proof file exists", tier: "L1",
+    artifact: { kind: "file", locator: "proof.txt", sha256: "0".repeat(64) },
+  })
+  assert.match(bad.content, /hash mismatch/)
   await h.dispose()
   await rm(h.dir, { recursive: true, force: true })
 })

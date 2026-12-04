@@ -90,6 +90,15 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ scoring 顶部 quick/full 决策表、八条件表格；playbook 增加 0. Quick check 与选择规则。
 - ✅ 安装包版本 2.3.0；测试 36/36；verify 全绿；CI run 47330724585。
 
+## v2.4 证明痕迹（2026-12-04）
+
+计划见 `V2.4-PLAN.md`。痕迹升级为 artifact + replay。
+
+- ✅ `truth_evidence.artifact`：本地 file/script 写入时核对 `sha256`；URL/command 标 external。
+- ✅ `truth_peer_review.replication.replay`：命令、退出码、输出哈希、matched、outputRef。
+- ✅ 条件 3 只认 `check: replayed` + `matched: true` + 输出哈希与已记录 artifact 对上。
+- ✅ 测试 39/39；verify 全绿；安装包 2.4.0；运行时 `case-20261204-80fa5f` FOUND（artifact + replay 哈希）。
+
 ## 风险与边界（如实披露）
 
 - 同族模型评议的相关性、非中介同意（consent 只记录意图）是已知边界，写入 README；

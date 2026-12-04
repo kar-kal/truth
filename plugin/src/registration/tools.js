@@ -10,6 +10,7 @@ import {
   CONSENT_DECISIONS, CALIBRATION_DECISIONS, FALSIFY_OUTCOMES, EVIDENCE_TIERS,
 } from "../core/constants.js"
 import { provenanceFromCtx } from "./provenance.js"
+import { verifyEvidenceArtifact, verifyReplay } from "./artifacts.js"
 import { writeReport, rejection } from "./presenter.js"
 
 const codemode = { options: { codemode: true } }
@@ -47,6 +48,10 @@ export function defineTools(deps, cases) {
 
   async function evidence(input, context) {
     let caseRef
+    let artifact
+    try { artifact = await verifyEvidenceArtifact(input.artifact, deps.locationDir) } catch (error) {
+      return { content: rejection(error) }
+    }
     if (typeof input.source === "string" && input.source.startsWith("case:")) {
       const targetId = input.source.slice(5)
       if (targetId === input.caseId) return { content: "Rejected: a case cannot cite itself as evidence." }
@@ -58,6 +63,7 @@ export function defineTools(deps, cases) {
     return write("truth_evidence", input, context, (entries) => addEvidence(entries, {
       ...input,
       ...(caseRef ? { caseRef } : {}),
+      ...(artifact ? { artifact } : {}),
     }, provenanceFromCtx(context, "truth_evidence", input), nowIso()))
   }
 
@@ -72,6 +78,21 @@ export function defineTools(deps, cases) {
         tier: { type: "string", enum: [...EVIDENCE_TIERS] },
         accessedAt: { type: "string" },
         version: { type: "string" },
+        artifact: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["file", "script", "url", "command"] },
+            locator: { type: "string" },
+            sha256: { type: "string" },
+            capturedAt: { type: "string" },
+            command: { type: "string" },
+            exitCode: { type: "number" },
+            outputSha256: { type: "string" },
+            environment: { type: "string" },
+          },
+          required: ["kind", "locator"],
+          additionalProperties: false,
+        },
       }, ["source", "ref", "claim", "tier"]),
       ...codemode,
       execute: evidence,
@@ -159,6 +180,19 @@ export function defineTools(deps, cases) {
             outputRef: { type: "string" },
             predicted: { type: "string" },
             outcome: { type: "string", enum: ["confirmed", "refuted"] },
+            replay: {
+              type: "object",
+              properties: {
+                command: { type: "string" },
+                exitCode: { type: "number" },
+                outputSha256: { type: "string" },
+                matched: { type: "boolean" },
+                outputRef: { type: "string" },
+                environment: { type: "string" },
+              },
+              required: ["command", "exitCode", "matched"],
+              additionalProperties: false,
+            },
           },
           required: ["call", "outputRef", "predicted", "outcome"],
           additionalProperties: false,
@@ -172,8 +206,18 @@ export function defineTools(deps, cases) {
         }
         const provenance = provenanceFromCtx(context, "truth_peer_review", input)
         try {
+          let reviewInput = input
+          if (input.replication?.replay) {
+            reviewInput = {
+              ...input,
+              replication: {
+                ...input.replication,
+                replay: await verifyReplay(input.replication.replay, deps.locationDir),
+              },
+            }
+          }
           const result = await cases.mutate(input.caseId, reviewer, (entries) =>
-            addReview(entries, input, provenance, { reviewer, reviewerIds: deps.reviewerIds, at: nowIso() }), provenance)
+            addReview(entries, reviewInput, provenance, { reviewer, reviewerIds: deps.reviewerIds, at: nowIso() }), provenance)
           return report("truth_peer_review", input.caseId, result)
         } catch (error) {
           return { content: rejection(error) }

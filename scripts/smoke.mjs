@@ -43,7 +43,11 @@ try {
     prediction: "if all eight conditions hold, the derived status is FOUND",
     testDesign: "read the ledger state only; no external mutation",
   })
-  await call("truth_evidence", { caseId: id, source: "runtime", ref: "/smoke", claim: "the registration and ledger run", tier: "L1", accessedAt: new Date().toISOString() })
+  await call("truth_evidence", {
+    caseId: id, source: "runtime", ref: "/smoke", claim: "the registration and ledger run", tier: "L1",
+    accessedAt: new Date().toISOString(),
+    artifact: { kind: "command", locator: "/smoke", sha256: "a".repeat(64) },
+  })
   await call("truth_falsify", { caseId: id, counterexample: "the ledger rejects a component", outcome: "survives" })
   await call("truth_falsify", { caseId: id, counterexample: "the ledger rejects a component", outcome: "withstood", resolves: "X1" })
   await call("truth_verdict", {
@@ -54,7 +58,7 @@ try {
   const key = project(parsed.entries).K
   const review = await call("truth_peer_review", {
     caseId: id, verdict: "support", note: "checked /smoke and the journal in .opencode/cases", reviewedKey: key,
-    replication: { call: "truth_verdict", outputRef: "/smoke", predicted: "FOUND", outcome: "confirmed" },
+    replication: { call: "truth_verdict", outputRef: "/smoke", predicted: "FOUND", outcome: "confirmed", replay: { command: "read /smoke", exitCode: 0, outputSha256: "a".repeat(64), matched: true } },
   }, "truth-skeptic")
   assert.match(review.content, /Derived status: FOUND/)
   console.log("SMOKE OK · " + id + " · FOUND")

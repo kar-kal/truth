@@ -31,6 +31,7 @@ function base(tier = "L1", truthType = "factual") {
   }, prov(), at)
   entries = addEvidence(entries, {
     source: "runtime", ref: "/api/tool", claim: "the registry lists truth_verdict", tier, accessedAt: at,
+    artifact: { kind: "command", locator: "/api/tool", sha256: "a".repeat(64) },
   }, prov(), at)
   entries = addFalsify(entries, { counterexample: "the registry omits it", outcome: "survives" }, prov(), at)
   entries = addFalsify(entries, { counterexample: "the registry omits it", outcome: "withstood", resolves: "X1" }, prov(), at)
@@ -46,7 +47,10 @@ function review(entries, overrides = {}) {
   const input = {
     verdict: "support", note: "checked /api/tool and /plugin/src/core/tools.js",
     reviewedKey: current.K,
-    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+    replication: {
+      call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed",
+      replay: { command: "read /api/tool", exitCode: 0, outputSha256: "a".repeat(64), matched: true },
+    },
     ...overrides,
   }
   return addReview(entries, input, reviewProv(), { reviewer, reviewerIds: roles, at })
@@ -183,7 +187,10 @@ test("a review from the verdict session is not independent", () => {
   const current = project(entries)
   entries = addReview(entries, {
     verdict: "support", note: "checked /api/tool from the same session", reviewedKey: current.K,
-    replication: { call: "read", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+    replication: {
+      call: "read", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed",
+      replay: { command: "read /api/tool", exitCode: 0, outputSha256: "a".repeat(64), matched: true },
+    },
   }, prov("verified", "ses_test"), { reviewer, reviewerIds: roles, at })
   const d = evaluate(project(entries))
   assert.equal(d.conditions[5], false)
@@ -204,4 +211,26 @@ test("the command table is the only command vocabulary", () => {
   assert.equal(parseCommand("act case-20261204-abc123 publish").kind, "act")
   assert.equal(COMMANDS.verify, undefined)
   assert.equal(parseCommand("verify case-20261204-abc123").kind, "usage")
+})
+
+test("a declared replication is not enough for FOUND without a replay", () => {
+  const entries = review(base(), {
+    replication: { call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed" },
+  })
+  const d = evaluate(project(entries))
+  assert.equal(d.conditions[3], false)
+  assert.equal(d.status, "PROBABLE")
+  assert.match(d.missing.join(" "), /replayed/)
+})
+
+test("a replay output hash must match a recorded artifact", () => {
+  const entries = review(base(), {
+    replication: {
+      call: "truth_verdict", outputRef: "/api/tool", predicted: "listed", outcome: "confirmed",
+      replay: { command: "read /api/tool", exitCode: 0, outputSha256: "b".repeat(64), matched: true },
+    },
+  })
+  const d = evaluate(project(entries))
+  assert.equal(d.conditions[3], false)
+  assert.equal(d.status, "PROBABLE")
 })

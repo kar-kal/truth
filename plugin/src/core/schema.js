@@ -40,12 +40,34 @@ function objectTest(value, shape) {
   })
 }
 
+const replayShape = {
+  command: s.string,
+  exitCode: s.number,
+  outputSha256: { ...s.string, optional: true },
+  matched: s.boolean,
+  outputRef: { ...s.string, optional: true },
+  environment: { ...s.string, optional: true },
+}
+
+const artifactShape = {
+  kind: s.oneOf(["file", "script", "url", "command"]),
+  locator: s.string,
+  sha256: { ...s.string, optional: true },
+  capturedAt: { ...s.string, optional: true },
+  command: { ...s.string, optional: true },
+  exitCode: { ...s.number, optional: true },
+  outputSha256: { ...s.string, optional: true },
+  environment: { ...s.string, optional: true },
+  check: { ...s.oneOf(["verified", "unverified", "external"]), optional: true },
+}
+
 const replicationShape = {
   call: s.string,
   outputRef: s.string,
   predicted: s.string,
   outcome: s.oneOf(REPLICATION_OUTCOMES),
-  check: { ...s.oneOf(["declared", "verified", "unverified"]), optional: true },
+  check: { ...s.oneOf(["declared", "replayed", "verified", "unverified"]), optional: true },
+  replay: { ...s.object(replayShape), optional: true },
 }
 
 const caseRefShape = {
@@ -76,9 +98,9 @@ export const SPECS = Object.freeze({
     prefix: ENTRY_PREFIX.evidence,
     label: "evidence",
     required: { source: s.string, ref: s.string, claim: s.string, tier: s.oneOf(EVIDENCE_TIERS) },
-    optional: { accessedAt: s.string, version: s.string, caseRef: s.object(caseRefShape) },
+    optional: { accessedAt: s.string, version: s.string, caseRef: s.object(caseRefShape), artifact: s.object(artifactShape) },
     k: "all",
-    content: ["source", "ref", "claim", "tier", "accessedAt", "version", "caseRef"],
+    content: ["source", "ref", "claim", "tier", "accessedAt", "version", "caseRef", "artifact"],
   },
   falsify: {
     prefix: ENTRY_PREFIX.falsify,
