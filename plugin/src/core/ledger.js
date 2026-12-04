@@ -45,28 +45,27 @@ export function addFalsify(entries, input, provenance, at2) {
     if (target.outcome !== "survives") throw ledgerError("resolves must name a survives counterexample")
     if (input.outcome !== "withstood") throw ledgerError("a resolving entry must itself be withstood")
   }
-  return append(entries, { id: mint(entries, "falsify"), kind: "falsify", counterexample: input.counterexample, outcome: input.outcome, resolves: input.resolves, at: at(at2), provenance })
+  const entry = { id: mint(entries, "falsify"), kind: "falsify", counterexample: input.counterexample, outcome: input.outcome, at: at(at2), provenance }
+  if (input.resolves) entry.resolves = input.resolves
+  return append(entries, entry)
 }
 
 export function addHypothesis(entries, input, provenance, at2) {
   if (!str(input.hypothesis) || !str(input.prediction)) throw ledgerError("hypothesis needs hypothesis and prediction")
-  return append(entries, {
-    id: mint(entries, "hypothesis"), kind: "hypothesis",
-    hypothesis: input.hypothesis, prediction: input.prediction,
-    testDesign: input.testDesign, controls: input.controls, uncertainty: input.uncertainty, alternatives: input.alternatives,
-    at: at(at2), provenance,
-  })
+  const entry = { id: mint(entries, "hypothesis"), kind: "hypothesis", hypothesis: input.hypothesis, prediction: input.prediction, at: at(at2), provenance }
+  for (const f of ["testDesign", "controls", "uncertainty", "alternatives"]) {
+    if (str(input[f])) entry[f] = input[f]
+  }
+  return append(entries, entry)
 }
 
 export function addVerdict(entries, input, provenance, at2) {
   if (!str(input.claim)) throw ledgerError("verdict needs a claim")
   if (typeof input.confidence !== "number" || !(input.confidence >= 0 && input.confidence <= 1)) throw ledgerError("confidence must be within [0,1]")
   if (!["INSUFFICIENT", "CONTESTED", "PROBABLE", "FOUND"].includes(input.status)) throw ledgerError("unknown requested status")
-  return append(entries, {
-    id: mint(entries, "verdict"), kind: "verdict",
-    claim: input.claim, confidence: input.confidence, status: input.status, falsificationTest: input.falsificationTest,
-    at: at(at2), provenance,
-  })
+  const entry = { id: mint(entries, "verdict"), kind: "verdict", claim: input.claim, confidence: input.confidence, status: input.status, at: at(at2), provenance }
+  if (str(input.falsificationTest)) entry.falsificationTest = input.falsificationTest
+  return append(entries, entry)
 }
 
 // A partial review is superseded by a later non-partial review of the same role that
@@ -125,13 +124,15 @@ export function addReview(entries, input, provenance, opts) {
   }
   const used = reviewBudgetUsed(entries, input.reviewer, input.reviewedKey)
   if (used >= 2 && !isSupersession) throw ledgerError("review budget exhausted for this role and content key (max 2; /case rereview resets it)")
-  return append(entries, {
+  const entry = {
     id: mint(entries, "review"), kind: "review",
     reviewer: input.reviewer, verdict: input.verdict, note: input.note ?? "",
-    partial, reviewedKey: input.reviewedKey, addresses,
-    replication: input.replication,
+    partial, reviewedKey: input.reviewedKey,
     at: at(at2), provenance,
-  })
+  }
+  if (addresses) entry.addresses = addresses
+  if (input.replication) entry.replication = input.replication
+  return append(entries, entry)
 }
 
 // /case rereview's ledger half: an append-only command entry that waives unverified or

@@ -15,7 +15,9 @@ export const STATUS_RANK = { INSUFFICIENT: 0, CONTESTED: 1, PROBABLE: 2, FOUND: 
 export function canonical(value) {
   if (Array.isArray(value)) return "[" + value.map((v) => canonical(v)).join(",") + "]"
   if (value !== null && typeof value === "object") {
-    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}"
+    // undefined-valued keys are omitted (standard JSON shape), so a serialize/parse
+    // round-trip is the identity on records that use optional fields.
+    return "{" + Object.keys(value).filter((k) => value[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}"
   }
   const s = JSON.stringify(value)
   return s === undefined ? "null" : s

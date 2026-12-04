@@ -18,3 +18,18 @@ test("core imports only node: builtins and sibling core modules", () => {
     }
   }
 })
+
+test("adapters import node: builtins, core/, or sibling adapters only", () => {
+  const dir = join(import.meta.dirname, "../src/adapters")
+  for (const f of readdirSync(dir)) {
+    if (!f.endsWith(".js")) continue
+    const src = readFileSync(join(dir, f), "utf8")
+    for (const m of src.matchAll(/import\s+[^"']*?from\s+"([^"]+)"/g)) {
+      const spec = m[1]
+      assert.ok(
+        spec.startsWith("node:") || spec.startsWith("./") || spec.startsWith("../core/"),
+        f + " must not import " + spec
+      )
+    }
+  }
+})
