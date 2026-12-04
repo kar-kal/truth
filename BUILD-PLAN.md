@@ -67,7 +67,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ **E2 条件表**：`policy.js` 的八条条件收敛为一张 `RULES` 表；新增架构守卫测试（K/状态单承担者、命令词汇单一定义、依赖向内）。
 - ✅ **E3 命令表与单向追加**：`core/commands.js` 是唯一命令词汇；grammar/constants/schema 派生；`casestore` 收敛为 `withCase` 一条追加路径，领域校验由 `registration/cases` 回调传入；删除 `projectionOf` / `isAbsolute` re-export / `str` export。
 - ✅ **E4 安装瘦身**：只安装 `plugin/src`、`package.json`、`references/`、`scripts/config_edit.py`；不装测试和开发脚本（220K → 180K）。
-- ✅ **E5 验收**：35/35 测试；`scripts/verify.sh` 全绿；v2.1 真实运行时 `case-20261204-b841c5` FOUND（L1 + H 先于 E + 独立会话 reviewer）；CI 待本次推送。
+- ✅ **E5 验收**：35/35 测试；`scripts/verify.sh` 全绿；v2.1 真实运行时 `case-20261204-b841c5` FOUND（L1 + H 先于 E + 独立会话 reviewer）；CI run 47320717331。
 
 ## 风险与边界（如实披露）
 
