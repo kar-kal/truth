@@ -91,7 +91,7 @@
 }
 ```
 
-没有反证环节的裁决不成立。`FOUND` 还要求预测检验、独立复现与独立子代理同行评议；同行评议只能由 `truth-skeptic` / `truth-advocate` 写入，主模型与人类都不能冒充。人类只做 Accept / Override 校准，不计入 peer review。否则只能是 `PROBABLE` 或 `INSUFFICIENT`。工具层会强制降级，包括把无证据的 `PROBABLE` 降为 `INSUFFICIENT`。不确定时先修正假设再重测。
+没有反证环节的裁决不成立。`FOUND` 要求预测检验、独立复现与独立子代理同行评议——全部条件的唯一来源是规则书（`plugin/references/scoring.md`），本文不复述。同行评议只能由 `truth-skeptic` / `truth-advocate` 写入，主模型与人类都不能冒充；人类只做 Accept / Override 校准，不计入 peer review。不确定时先修正假设再重测。
 
 ## 3. 真相类型
 

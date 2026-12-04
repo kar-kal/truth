@@ -91,7 +91,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - `withLock()` 串行化写入；`acquireAdvisory()` 用独占创建的锁文件做跨实例 advisory lock，`renewLease()` 在长操作中续租；`writeCase()` 用临时文件 + `rename()` 原子写，失败只记 warning。
 - `newId()` 同时在账本与磁盘上查重，避免撞号覆盖。
 - `truth_verdict` 在工具层强制 `FOUND` 门槛：证据、预测、复现、同行评议缺任何一项（只查条数，不查内容与独立性）时降为 `PROBABLE`，并记录 `downgradedFrom` / `missing`；无证据的 `FOUND` 或 `PROBABLE` 降为 `INSUFFICIENT`。
-- 规则书里尚未强制的部分：反证环节、复现的独立性、置信度下限；零证据的 `CONTESTED` 也不会被降级。见 `REFACTOR-PLAN.md` 的 AD-4。
+- 规则书里尚未强制的部分：反证环节、复现的独立性、置信度下限；零证据的 `CONTESTED` 也不会被降级。`FOUND` 的条件定义以规则书（`plugin/references/scoring.md`）为唯一来源；实现差距见 `REFACTOR-PLAN.md` 的 AD-4。
 - `truth_peer_review` 只接受 reviewer 子代理（`context.agent`），其他调用直接拒绝。
 - reviewer 身份只能调用 `truth_peer_review`；它调用任何其他 `truth_*` 写工具都会在工具层被拒绝。
 - `/case` 的保留字（`ledger`、`rules`、`verify`、`act`）用错时只打印用法，不会误开案件；拼错的保留字（如 `verfy`）是普通文本，会开案。`open` 只有紧接另一个保留字时才是转义入口（`/case open verify …`），其余情况下是普通的任务词。空输入与裸案件号不会开案。
