@@ -1,0 +1,60 @@
+# v2 清室重建计划（clean-room rebuild）
+
+> 状态：已由 owner 批准（2026-12-04 本会话：「删除旧代码及线上代码，卸载插件及相关文件。重新开始，不可以复制旧代码」）。
+> 本文件是 v2 唯一的施工蓝图。v1 代码已从工作树删除（git 标签 `v1-archive` 保留历史）。参考资料只有规格：本文件 + `PLAN.md`（设计原则）+ `references/scoring.md`（政策）+ `references/playbooks.md`（剧本）。
+> **清室规则**：不复制 v1 的任何源文件或测试文件；所有模块与测试按本计划重写。
+
+## 目标
+
+一个按「科学路径」闭环的真相引擎：证据可核、反证可消解、复现有检查、评议有独立性、裁决可派生、卡住有出口、案卷可复用。任务进来 → 账本长出结论；结论不是模型"想"出来的，是八条条件在同一个内容键 K 上同时成立。
+
+## 删除、卸载与保留
+
+- **卸载**：已安装副本 `~/.config/opencode/plugins/truth` 与 `opencode.json` 的注册项（用 v1 卸载器完成最后一遍）；
+- **删除**：`plugin/` 全部代码与测试（`plugin/references/` 移至仓库根 `references/` 后删除 `plugin/`）、`scripts/` 旧脚本、`install.sh`、`uninstall.sh`、旧 CI 内容、旧 README；
+- **保留**：`references/`（政策与剧本内容）、`.opencode/cases`（用户数据；不作迁移，v2 将无法解析的旧案卷标为 legacy 并跳过）、`PLAN.md`、`REFACTOR-PLAN.md`（历史）；storage 旧键惰性保留，v2 使用独立命名空间。
+
+## 架构（与泳道图一致）
+
+```
+platform: tools(9) · command(/case) · agents(2)
+registration/ : provenance · tools · commands · cases · presenter · agents · index
+core/        : schema · chain · journal · projection · policy · ledger · grammar · config · constants · roles
+adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rules
+```
+
+- **账本格式 v2**：头部一行（`{"v":2,...}`）+ 每条目一行（`{"e":<entry>,"h":<链哈希>}`）。逐行可验链，篡改定位到行；storage 只存 `{head,count}` 锚点。
+- **唯一投影**：`project(entries)` 一次遍历产出一切读模型（当前假设/裁决、证据、未消解反证、挑战、豁免、预算、K、阶梯输入）；派生、K、预算、展示都只读它。
+- **唯一措辞**：`presenter` 生成工具回复 / ledger 行 / `/case show`。
+- **派生即门槛**：八条谓词 + 阶梯（INSUFFICIENT → CONTESTED → FOUND / PROBABLE），请求状态是上界。
+
+## 必须包含的闭环（v2 验收点）
+
+1. **predictionOutcome**：`truth_verdict` 增 `predictionOutcome: confirmed|refuted|revised`；FOUND 条件 2 = 预测 ∧ 检验设计 ∧ `predictionOutcome=confirmed`。
+2. **复现绑定当前 K**：条件 3 只认 `reviewedKey=K` 的评审条目里的 confirmed 复现；复现字段做结构校验；平台不可核的部分如实标注（不伪造核验）。
+3. **分类进 K**：重分类 ⇒ K 变 ⇒ 旧 support 失效。
+4. **卡住出口**：`/case reanchor | waive <ids> | budget reset | overrule <review-id> [理由]`；`overrule` 是人工裁定具体一条评议（留理由、`origin=command`、不删历史），修 v1 的 partial-challenge 永久封顶陷阱。`/case rereview` 保留为「清预算+豁免+重锚」的组合快捷方式并如实列出做了什么。
+5. **异步回合契约**：verify 与 /case 提示写明「启动 reviewer → 结束回合 → background-result 到达后比较 → 必要时改判」。
+6. **跨案引用**：证据 `source` 可为 `case:<id>`（绑定该案当前 K 与派生状态，记入条目）；`/case ledger` 可按问题/主张检索。
+7. **视图不落盘**：案卷只存事实（条目行）；`/case show <id>` 现场生成状态+缺失+链态+K。
+8. **分层**：`scoring.md`「When a case is required」落实到 `/case` 提示（全案用于将据以行动或发布的主张；探索性判断不必开全案）。
+
+## 阶段与验收
+
+- **B0** 卸载 + 删除 + 封存（本文件 + `v1-archive` 标签）；✅ 完成即提交。
+- **B1 core（纯）**：schema / chain / journal / projection / policy / ledger / grammar / config / constants / roles + 单元测试。
+- **B2 adapters**：casestore（锁舞步、追加、锚定、legacy、孤儿回收）/ render / rules + 测试。
+- **B3 registration**：provenance / tools / commands（overrule 等）/ cases / presenter / agents / index + 假 ctx 契约测试。
+- **B4 安装与验证**：新 `install.sh` / `uninstall.sh`（stdin 安全）/ `scripts/config_edit.py` / `scripts/verify.sh` / CI + 安装测试。
+- **B5 运行时验收**：self-test + 重写的场景矩阵；已安装副本更新。
+- **B6 文档**：README 重写；`scoring.md` 条件更新（predictionOutcome、overrule、分层）。
+
+## 最终目的（验收标准）
+
+测试全绿；CI 绿；安装（文件方式与 `curl | sh` 方式）可用；运行时矩阵 7/7；已安装副本与仓库一致；README 如实描述 v2。
+
+## 风险与边界（如实披露）
+
+- 同族模型评议的相关性、非中介同意（consent 只记录意图）是已知边界，写入 README；
+- 复现的「按调用内容匹配」若平台 API 不可达，退化为结构校验 + 披露，不伪造核验；
+- `v1-archive` 标签保留旧历史；若要求清除 git 历史，是另一项会改写公开仓库的决定。
