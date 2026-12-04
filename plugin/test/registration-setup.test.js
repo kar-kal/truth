@@ -5,8 +5,8 @@ import assert from "node:assert/strict"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ConfigError } from "../src/config.js"
-import { DIRECTIVE } from "../src/constants.js"
+import { ConfigError } from "../src/core/config.js"
+import { DIRECTIVE } from "../src/core/constants.js"
 import registration from "../src/registration/index.js"
 
 async function platform(t, { options, projectId = "project-test" } = {}) {

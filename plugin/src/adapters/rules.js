@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { DIRECTIVE } from "./constants.js"
+import { DIRECTIVE } from "../core/constants.js"
 
-export const RULES_DIR = fileURLToPath(new URL("../references/", import.meta.url))
+export const RULES_DIR = fileURLToPath(new URL("../../references/", import.meta.url))
 export const RULE_FILES = Object.freeze(["scoring.md", "playbooks.md"])
 
 // The directory is a parameter so the fallback can be tested without moving the real rulebook.

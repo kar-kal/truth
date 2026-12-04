@@ -4,9 +4,9 @@
 // key K. /case rereview is the human healing path.
 import { randomBytes } from "node:crypto"
 import { join } from "node:path"
-import { readRules, RULES_DIR, RULE_FILES } from "../rules.js"
-import { SUMMARY, USAGE, parseCommand } from "../grammar.js"
-import { REVIEWER_IDS } from "../roles.js"
+import { readRules, RULES_DIR, RULE_FILES } from "../adapters/rules.js"
+import { SUMMARY, USAGE, parseCommand } from "../core/grammar.js"
+import { REVIEWER_IDS } from "../core/roles.js"
 import { loadCase } from "../adapters/caseFile.js"
 
 export async function defineCommand(ctx, deps, cases) {

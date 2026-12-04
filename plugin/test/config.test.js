@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { DEFAULTS, MIN_REVIEWER_STEPS, ConfigError, resolveConfig } from "../src/config.js"
+import { DEFAULTS, MIN_REVIEWER_STEPS, ConfigError, resolveConfig } from "../src/core/config.js"
 
 const rejects = (options, pattern) => {
   assert.throws(() => resolveConfig(options), (error) => error instanceof ConfigError && pattern.test(error.message))

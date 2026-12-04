@@ -144,7 +144,3 @@ export function caseService(deps) {
     },
   }
 }
-
-export async function renameAtomic(from, to) {
-  await rename(from, to)
-}

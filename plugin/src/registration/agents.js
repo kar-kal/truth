@@ -1,4 +1,4 @@
-import { REVIEWER_PERMISSIONS, REVIEWER_ROLES } from "./roles.js"
+import { REVIEWER_PERMISSIONS, REVIEWER_ROLES } from "../core/roles.js"
 
 export async function registerAgents(ctx, config) {
   return [await ctx.agent.transform((editor) => {

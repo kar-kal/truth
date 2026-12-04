@@ -3,10 +3,10 @@
 // ctx.storage), new ledger underneath. Cut-over from the shipped engine happens after
 // runtime acceptance (plan section 7, P7) with the owner's confirmation.
 import { join, isAbsolute } from "node:path"
-import { DIRECTIVE, PLUGIN_ID, storageKey } from "../constants.js"
-import { resolveConfig } from "../config.js"
-import { registerAgents } from "../agents.js"
-import { REVIEWER_IDS } from "../roles.js"
+import { DIRECTIVE, PLUGIN_ID, storageKey } from "../core/constants.js"
+import { resolveConfig } from "../core/config.js"
+import { registerAgents } from "./agents.js"
+import { REVIEWER_IDS } from "../core/roles.js"
 import { caseService } from "./cases.js"
 import { defineTools } from "./tools.js"
 import { defineCommand } from "./commands.js"

@@ -8,7 +8,7 @@ import {
   addClassification, addConsent, addCalibrate, addReplication, ledgerError,
 } from "../core/ledger.js"
 import { provenanceFromCtx } from "./provenance.js"
-import { TRUTH_TYPES, VERDICT_STATUS, REVIEW_VERDICT, CONSENT_DECISION, CALIBRATION_DECISION } from "../constants.js"
+import { TRUTH_TYPES, VERDICT_STATUS, REVIEW_VERDICT, CONSENT_DECISION, CALIBRATION_DECISION } from "../core/constants.js"
 
 const rejectReviewer = (agent) => ({ content: "Rejected: " + agent + " is a reviewer and may only record truth_peer_review." })
 const unknown = (caseId) => ({ content: "Unknown case: " + caseId })

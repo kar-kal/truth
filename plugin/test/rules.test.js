@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { DIRECTIVE } from "../src/constants.js"
-import { RULE_FILES, readRules } from "../src/rules.js"
+import { DIRECTIVE } from "../src/core/constants.js"
+import { RULE_FILES, readRules } from "../src/adapters/rules.js"
 
 test("the rulebook is readable and carries its policy sections", async () => {
   const text = await readRules()

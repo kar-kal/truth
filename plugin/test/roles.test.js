@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { REVIEWER_IDS, REVIEWER_PERMISSIONS, REVIEWER_ROLES, isReviewer } from "../src/roles.js"
+import { REVIEWER_IDS, REVIEWER_PERMISSIONS, REVIEWER_ROLES, isReviewer } from "../src/core/roles.js"
 
 test("reviewer identities are defined once, and each prompt says what the reviewer is for, hands back and must not touch", () => {
   assert.equal(new Set(REVIEWER_IDS).size, REVIEWER_IDS.length)

@@ -170,9 +170,9 @@ test("A10: waiver flips legacy to verified-but-uncounted; FOUND still needs a fr
   assert.ok(!d.missing.some((m) => m.includes("condition 7")))
 })
 
-test("A10: confirmation required for storage-without-file cases, even on request", async (t) => {
+test("A10: a storage record without a case file always needs the human's confirmation", async (t) => {
   const fx = fixture(t)
-  const report = await migrateLegacy({ ...fx, legacyState, confirmMissingFiles: true, now: () => Date.parse(AT) })
+  const report = await migrateLegacy({ ...fx, legacyState, now: () => Date.parse(AT) })
   assert.equal(report.migrated.some((m) => m.id === "case-20261203-lost01"), false)
   assert.equal(report.needsConfirmation[0].id, "case-20261203-lost01")
 })

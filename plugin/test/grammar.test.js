@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { CASE_ID, SUMMARY, USAGE, parseCommand } from "../src/grammar.js"
+import { CASE_ID, SUMMARY, USAGE, parseCommand } from "../src/core/grammar.js"
 
 const id = "case-20261204-abcde"
 

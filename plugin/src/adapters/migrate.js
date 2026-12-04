@@ -174,7 +174,7 @@ export function legacyEntries(oldRecord, nowIso) {
 }
 
 // Migrate the given legacy data into casesDir. Only what is passed in is touched.
-export async function migrateLegacy({ legacyDir, legacyState, legacyEventsKeys = [], casesDir, headStore, now, confirmMissingFiles = false }) {
+export async function migrateLegacy({ legacyDir, legacyState, legacyEventsKeys = [], casesDir, headStore, now }) {
   const nowIso = () => new Date(now()).toISOString()
   const report = {
     migrated: [],
@@ -216,6 +216,5 @@ export async function migrateLegacy({ legacyDir, legacyState, legacyEventsKeys =
   for (const id of storageIds) {
     if (!fileIds.has(id)) report.needsConfirmation.push({ id, reason: "storage record without a case file" })
   }
-  if (!confirmMissingFiles) return report
   return report
 }

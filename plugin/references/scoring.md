@@ -22,6 +22,10 @@ A case opens as `unknown`. Its truthType is decided from the question and the ev
 - `predictive`: require at least two independent signals and state uncertainty.
 - `operational`: L1 runtime state is authoritative.
 
+## When a case is required
+
+The full procedure is for claims you will act on, publish, or use to correct an existing case. Exploratory working judgment needs no case. A case may stop at `PROBABLE` when review or replication is not warranted — the derivation says so and names what is missing; do not record ceremony just to reach `FOUND`.
+
 ## Scientific method
 
 A strong verdict on a `factual`, `causal` or `predictive` case rests on a recorded hypothesis with an IF-THEN prediction and a read-only test design, evidence compared against that prediction, at least one replication by an independent path, and a peer review by an independent reviewer subagent (`truth-skeptic` or `truth-advocate`).
@@ -45,6 +49,8 @@ A case may conclude that an external action is needed. The action is not part of
 - 0.70–0.89: strong refs, minor unresolved counterexamples
 - 0.50–0.69: mostly weak refs or unresolved contradiction
 - below 0.50: use INSUFFICIENT instead of presenting a weak verdict
+
+A calibration should say which action it changed, or state that it changed none.
 
 ## External and runtime evidence
 

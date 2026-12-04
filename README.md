@@ -9,7 +9,7 @@
 - 无 consent 不行动
 - 一切可归档、可校准、可回滚
 
-这是目标。现状见下面的「工程化保障」：「可回滚」尚未实现，「无 consent 不行动」目前靠提示词约束，工具层不区分调用者是谁。未实现项与决策编号见 `REFACTOR-PLAN.md`，完整设计见 `PLAN.md`。
+这是目标。现状：新引擎已切换落地——结论由账本按规则书的条件派生（`FOUND` 的定义以规则书为唯一来源），外部行动经 `/case act` 的同意流程并被如实标记为模型中介；「可回滚」尚未实现。未实现项与决策编号见 `REFACTOR-PLAN.md`，完整设计见 `PLAN.md`。
 
 ## 安装
 
@@ -78,8 +78,8 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 ## 位置
 
 - 设计：`PLAN.md`；重构计划与决策编号：`REFACTOR-PLAN.md`
-- 插件：`plugin/`，零运行时依赖（`Plugin.define` 用本地 shim，与官方实现的恒等函数等价）
-- 插件模块：`plugin/src/{index,constants,config,roles,grammar,guards,state,render,rules,agents,tools,commands}.js`
+- 插件：`plugin/`，零运行时依赖（入口直接导出装配对象，与 `Plugin.define` 的恒等写法等价）
+- 插件模块：`plugin/src/index.js`（入口）→ `registration/`（装配：`index`、`tools`、`commands`、`cases`、`provenance`、`agents`）→ `adapters/`（`caseFile`、`lock`、`render`、`rules`、`migrate`）→ `core/`（`entries`、`chain`、`ledger`、`derive`、`grammar`、`config`、`constants`、`roles`）；导入只向内，由仓库 lint 强制
 - 规则书与剧本：`plugin/references/scoring.md`、`plugin/references/playbooks.md`
 - 案件档案：`.opencode/cases/`，由 `/case` 在运行时产生，被 `.gitignore` 忽略；要保留某份案卷就 `git add -f`
 - 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。原 `verify.sh` 的字符串断言与各自替代测试的对应见 `scripts/MAPPING.md`
@@ -90,18 +90,16 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 ## 工程化保障
 
-- 状态带 `schemaVersion: 1`，`migrate()` 归一化旧/残缺状态。
-- `withLock()` 串行化写入；`acquireAdvisory()` 用独占创建的锁文件做跨实例 advisory lock，`renewLease()` 在长操作中续租；`writeCase()` 用临时文件 + `rename()` 原子写，失败只记 warning。
-- `newId()` 同时在账本与磁盘上查重，避免撞号覆盖。
-- `truth_verdict` 在工具层强制 `FOUND` 门槛：证据、预测、复现、同行评议缺任何一项（只查条数，不查内容与独立性）时降为 `PROBABLE`，并记录 `downgradedFrom` / `missing`；无证据的 `FOUND` 或 `PROBABLE` 降为 `INSUFFICIENT`。
-- 规则书里尚未强制的部分：反证环节、复现的独立性、置信度下限；零证据的 `CONTESTED` 也不会被降级。`FOUND` 的条件定义以规则书（`plugin/references/scoring.md`）为唯一来源；实现差距见 `REFACTOR-PLAN.md` 的 AD-4。
-- `truth_peer_review` 只接受 reviewer 子代理（`context.agent`），其他调用直接拒绝。
-- reviewer 身份只能调用 `truth_peer_review`；它调用任何其他 `truth_*` 写工具都会在工具层被拒绝。
-- `/case` 的保留字（`ledger`、`rules`、`verify`、`act`）用错时只打印用法，不会误开案件；拼错的保留字（如 `verfy`）是普通文本，会开案。`open` 只有紧接另一个保留字时才是转义入口（`/case open verify …`），其余情况下是普通的任务词。空输入与裸案件号不会开案。
-- `truth_calibrate` 要求已有 verdict；`truth_consent` 要求非空 action。
-- 外部行动由 `/case act` 生成一次性 consent token；`truth_consent` 必须提供匹配的 token 与 action，否则拒绝。
-- 事件写入隔离在 `truth:events:*`，不写进账本；注册返回 disposable，cleanup 时释放。
-- streak 只在接受裁决且该案没有已批准的外部行动时 +1；Override 归零。
+- **单文件案卷**：`cases/<id>.md` 里，标记行之间是规范化 JSON（机器真相），其下是给人读的视图；保存用临时文件 + `rename` 原子写，解析失败带码报错。
+- **派生即门槛**：`truth_verdict` 记录请求的状态；实际状态由账本按八条条件派生（阶梯 `INSUFFICIENT → CONTESTED → FOUND/PROBABLE`，请求是上界），工具回复里带状态与缺失项。没有条数式的降级。
+- **写入时来源核对**：条目在写入当时从工具上下文记录 `{sessionID, messageID, callID}` 并核对；缺任何一个即记为 `unverified`。`unverified` 不计入 FOUND、其 challenge 仍然封顶；`/case rereview` 可豁免（豁免条目永不计数、不再压低状态）。
+- **链头哈希**：每次保存把 `{head, count}` 锚定进插件 storage；装载时从文件重算。失配 → 账本显示「写入路径之外被改动」；无记录 → 「无先前锚点」；两者都把派生状态封顶在 `PROBABLE`，直到人工 `/case rereview` 显式重锚。
+- **评审独立性**：`truth_peer_review` 只接受 reviewer 子代理；无身份即拒绝（fail closed）。reviewer 调用其他任何 `truth_*` 写工具都会被拒。
+- **锁**：创建即 link（无空窗）；等不到锁是显式 `LedgerBusy`，绝不在无锁状态下写入；提交前复核 owner + generation 并保证剩余租期不小于 `commitBudgetMs`，不足先续租。
+- **同意**：外部行动经 `/case act` 生成一次性 token（带过期时间）；`truth_consent` 必须提供匹配的 token 与 action。默认流程下同意与校准都由代理转述并如实标记 `model-mediated`——引擎不声称硬性人工闸门。
+- **命令面**：`/case` 的保留字用错只打印用法、不会误开案；`open` 仅在紧接另一个保留字时是转义入口；空输入与裸案件号不开案。上一代引擎的旧案卷不读不写：账本跳过并注明，对其执行命令会如实回答 legacy，迁移只在 owner 要求时运行。
+- **配置**：9 个运营参数各有默认值与边界，拼错或越界在加载时报错。
+- streak/badges 属于展示层（D8），当前引擎不维护；由账本派生是后续里程碑。
 
 ## 实施状态
 

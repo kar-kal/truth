@@ -157,11 +157,6 @@ export function recordRereview(entries, input, provenance, at2) {
   }
   return append(entries, { id: mint(entries, "command"), kind: "command", command: "rereview", waivedIds, at: at(at2), provenance })
 }
-
-export function digestEntry(entry) {
-  return digest(entry)
-}
-
 export function addClassification(entries, input, provenance, at2) {
   if (!str(input.truthType) || !str(input.rationale)) throw ledgerError("classification needs a truthType and a rationale")
   return append(entries, { id: mint(entries, "classification"), kind: "classification", truthType: input.truthType, rationale: input.rationale, at: at(at2), provenance })
