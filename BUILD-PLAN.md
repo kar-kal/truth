@@ -97,7 +97,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ `truth_evidence.artifact`：本地 file/script 写入时核对 `sha256`；URL/command 标 external。
 - ✅ `truth_peer_review.replication.replay`：命令、退出码、输出哈希、matched、outputRef。
 - ✅ 条件 3 只认 `check: replayed` + `matched: true` + 输出哈希与已记录 artifact 对上。
-- ✅ 测试 39/39；verify 全绿；安装包 2.4.0；运行时 `case-20261204-80fa5f` FOUND（artifact + replay 哈希）。
+- ✅ 测试 39/39；verify 全绿；安装包 2.4.0；运行时 `case-20261204-80fa5f` FOUND（artifact + replay 哈希）；CI run 47334903662。
 
 ## 风险与边界（如实披露）
 
