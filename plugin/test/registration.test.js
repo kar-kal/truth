@@ -240,16 +240,18 @@ test("rollback makes a prior verdict current without deleting the later one", as
   await rm(h.dir, { recursive: true, force: true })
 })
 
-test("the verify prompt hands reviewers the K and the asynchronous contract", async () => {
+test("the open prompt triages depth and starts reviewers only after confirmation", async () => {
   const h = await harness()
   const id = await openCase(h)
-  await buildEvidence(h, id)
-  await h.command("verify " + id)
-  const prompt = h.state.prompts.at(-1)
-  assert.match(prompt, /CURRENT CONTENT KEY K:/)
-  assert.match(prompt, /Start BOTH reviewers/)
-  assert.match(prompt, /End your turn/)
+  const prompt = h.state.prompts[0]
+  assert.match(prompt, /quick/)
+  assert.match(prompt, /full/i)
+  assert.match(prompt, /Do not start reviewers/)
+  assert.match(prompt, /only after the user confirms/)
+  assert.match(prompt, /answer first/i)
   assert.match(prompt, /background result/)
+  await h.command("verify " + id)
+  assert.match(h.state.synthetic.at(-1), /retired/)
   await h.dispose()
   await rm(h.dir, { recursive: true, force: true })
 })

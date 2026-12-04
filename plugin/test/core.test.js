@@ -202,4 +202,6 @@ test("the command table is the only command vocabulary", () => {
   assert.deepEqual(parseCommand("open ledger"), { kind: "open", question: "ledger" })
   assert.equal(parseCommand("show").kind, "usage")
   assert.equal(parseCommand("act case-20261204-abc123 publish").kind, "act")
+  assert.equal(COMMANDS.verify, undefined)
+  assert.equal(parseCommand("verify case-20261204-abc123").kind, "usage")
 })

@@ -79,6 +79,17 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ 删除 schema 未使用导出；架构守卫增加“展示不得回到 core”。
 - ✅ 源码 2069 → 2055（-14）；测试 36/36；verify 全绿；CI run 47322601925。
 
+## v2.3 意图与深度（2026-12-04）
+
+计划见 `V2.3-PLAN.md`。一个调查入口，模型提议、用户确认。
+
+- ✅ `DIRECTIVE` 只为 consequential claims 开案；探索性问题直接回答。
+- ✅ 删除 `/case verify`；full review 在对话中确认后由模型启动；旧命令返回 retired 提示。
+- ✅ open prompt 重写：复述意图 → quick/full → quick 默认停 PROBABLE → full 才 reviewer。
+- ✅ 命令 `SUMMARY` 改为一句意图 + 成本提示；`USAGE` 修复 `rules` 尾随空格。
+- ✅ scoring 顶部 quick/full 决策表、八条件表格；playbook 增加 0. Quick check 与选择规则。
+- ✅ 安装包版本 2.3.0；测试 36/36；verify 待跑；CI 待推送。
+
 ## 风险与边界（如实披露）
 
 - 同族模型评议的相关性、非中介同意（consent 只记录意图）是已知边界，写入 README；

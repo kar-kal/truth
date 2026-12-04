@@ -1,7 +1,23 @@
 # Scoring and Verdict Rules
 
-The policy of the v2.1 engine. The ledger derives the status; a model may request one,
+The policy of the v2.3 engine. The ledger derives the status; a model may request one,
 but it cannot write one directly.
+
+## Choosing a case and depth
+
+The model restates the question in one sentence, states what the user will do with the
+answer, and proposes a depth. The user confirms the expensive path.
+
+| Depth | Use when | Reviewers | Normal result |
+| --- | --- | --- | --- |
+| quick | exploratory; understand; answerable with 1-2 read-only checks | none | `PROBABLE` or `INSUFFICIENT` |
+| full | the claim will be acted on or published; the user asks for `FOUND`/review; the case corrects an existing one | both | `FOUND`, or `CONTESTED`/`PROBABLE` with reasons |
+
+Do not open a case merely to assert a fact. For a simple question, answer directly and
+label the evidence provisional. A case may stop at `PROBABLE`; the derivation names what
+is missing. Do not start reviewers before the user confirms full (unless the user
+explicitly asked for full). If intent is ambiguous or the claim is consequential, ask one
+question: Quick / Full / Cancel.
 
 ## Evidence tiers
 
@@ -27,40 +43,24 @@ never assumed, and is reclassified when the evidence changes the nature of the q
 - `predictive`: require at least two independent signals and state uncertainty.
 - `operational`: L1 runtime state is authoritative.
 
-## When a case is required
-
-The full procedure is for claims you will act on, publish, or use to correct an existing
-case. Exploratory working judgment needs no case. A case may stop at `PROBABLE` when
-review or replication is not warranted — the derivation says so and names what is
-missing; do not record ceremony just to reach `FOUND`.
-
 ## The eight conditions for FOUND
 
 `FOUND` requires all eight, evaluated on one content key K. K covers the classification,
-the current hypothesis (statement, prediction, test design), every evidence entry, every
-counterexample entry, and the current verdict (claim, confidence, requested status,
-falsification test, prediction outcome). Reviews, calibrations, consents and commands do
-not change K; anything a verdict rests on does.
+the current hypothesis, every evidence and counterexample entry, and the current verdict.
 
-1. A classification is recorded, and at least one valid evidence entry exists
-   (verified provenance, source, ref, claim, tier). A `factual`, `causal`, `predictive`
-   or `operational` case also needs at least one L1/L2 source; `normative` and
-   `generative` cases may rely on L4 as their primary constraint.
-2. The latest hypothesis was recorded before all evidence (ledger order), has a
-   non-empty IF-THEN prediction and a read-only test design, and the current verdict has
-   `predictionOutcome: confirmed`. The ledger order is the auditable proxy; it does not
-   prove what the investigator knew before opening the case.
-3. A verified, non-partial peer review from a different session than the verdict, bound
-   to the current K, that includes a `replication` block with `outcome: confirmed`. The
-   investigator's own replication does not satisfy this condition.
-4. At least one counterexample entry was considered.
-5. A verified, non-partial `support` peer review from a different session than the
-   verdict, bound to the current K.
-6. No active challenge: no challenge review that is neither superseded by the same
-   role's full review on the same K, lifted by a later support after a content change,
-   waived, nor overruled by a human.
-7. No open `unverified` or `legacy` entries (waived entries are closed).
-8. Recorded confidence is between 0.5 and 1.
+| # | Condition |
+| --- | --- |
+| 1 | A classification exists, plus valid evidence (verified, source, ref, claim, tier). `factual`/`causal`/`predictive`/`operational` cases need at least one L1/L2 source; `normative`/`generative` may rely on L4. |
+| 2 | The latest hypothesis precedes all evidence, has an IF-THEN prediction and a read-only test design, and the verdict's `predictionOutcome` is `confirmed`. |
+| 3 | A verified, non-partial peer replication from a different session than the verdict, bound to K, with `outcome: confirmed`. The investigator's own replication does not count. |
+| 4 | At least one counterexample was considered. |
+| 5 | A verified, non-partial support review from a different session than the verdict, bound to K. |
+| 6 | No active challenge: no challenge that is not superseded, lifted, waived or overruled. |
+| 7 | No open `unverified` or `legacy` entries. |
+| 8 | Recorded confidence is between 0.5 and 1. |
+
+K does not include reviews, calibrations, consents or commands. The requested status is
+an upper bound; a stale review is rejected, not ignored.
 
 A chain that no longer matches its anchor caps the result at `PROBABLE`; a human
 `/case reanchor` or `/case rereview` heals it.

@@ -1,6 +1,14 @@
 # Investigation Playbooks
 
-Templates the `/case` procedure applies when one fits the truthType and the question.
+Pick at most one template by question shape. If none fits, use the generic quick/full
+loop. A template's "Verdict" is the claim's wording; the ledger status is derived
+separately.
+
+## 0. Quick check
+
+Truth: is the claim true enough to answer now?
+Evidence: one authoritative source plus one counterexample.
+Verdict: ANSWER NOW / NEEDS FULL REVIEW.
 
 ## 1. Pre-commit review
 Truth: can this be submitted?

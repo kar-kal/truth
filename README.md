@@ -3,7 +3,7 @@
 A truth engine for coding sessions. A claim enters as a case; evidence,
 counterexamples, replication and independent review are recorded in a ledger; the
 ledger derives `INSUFFICIENT`, `CONTESTED`, `PROBABLE` or `FOUND`. The model records
-facts; it does not write the status. Current release: **v2.2.1**.
+facts; it does not write the status. Current release: **v2.3.0**.
 
 ## Quick start
 
@@ -72,12 +72,13 @@ bound; every unmet condition is named. The full policy is
 | `/case <question>` | open a case, anchor a chain, send the investigation procedure |
 | `/case ledger [query]` | list cases, filtered by question or current claim |
 | `/case show <caseID>` | render status, missing conditions, chain, K and entries |
-| `/case verify <caseID>` | start both reviewers on the current K |
 | `/case act <caseID> <action>` | request consent for an external action |
 | `/case rules` | print the rulebook and playbooks |
 
-The full command table and the nine `truth_*` tools are in
-[`docs/COMMANDS.md`](docs/COMMANDS.md).
+Depth is chosen in the conversation, not by a second command: the model restates the
+intent, proposes **quick** (answer at `PROBABLE`, no reviewers) or **full** (reviewers),
+and starts reviewers only after the user confirms. The full command table and the nine
+`truth_*` tools are in [`docs/COMMANDS.md`](docs/COMMANDS.md).
 
 ## Architecture
 

@@ -11,7 +11,6 @@ for what each command and tool does.
 | `/case ledger [query]` | list cases, optionally filtered by question or current claim |
 | `/case rules` | print the rulebook and playbooks |
 | `/case show <caseID>` | render status, missing conditions, chain state, K and entries |
-| `/case verify <caseID>` | start both reviewers on the current K |
 | `/case act <caseID> <action>` | request consent for an external action |
 | `/case rereview <caseID>` | waive unverified/legacy entries, reset the budget, re-anchor |
 | `/case reanchor <caseID>` | re-anchor the chain after a human-verified edit |
@@ -22,6 +21,18 @@ for what each command and tool does.
 
 Reserved words used wrongly never open a case. `/case open <reserved word> ...` is the
 escape hatch for a question that starts with one.
+
+## Choosing depth
+
+`/case` is the only investigation entry. The model restates the question and proposes:
+
+- **quick** — evidence and a verdict at the honest status, usually `PROBABLE`; no
+  reviewers;
+- **full** — both reviewers, replication and the full ladder; only after the user
+  confirms, or when the user explicitly asks for `FOUND`/review.
+
+`/case verify` was retired; full review is confirmed in the conversation. The maintenance
+subcommands above do not start investigations.
 
 ## `truth_*` tools
 

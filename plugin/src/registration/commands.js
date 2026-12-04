@@ -48,7 +48,7 @@ export async function defineCommand(ctx, deps, cases) {
           }
         }
 
-        if (["show", "verify", "rereview", "reanchor", "waive", "budget", "overrule", "rollback"].includes(parsed.kind)) {
+        if (["show", "rereview", "reanchor", "waive", "budget", "overrule", "rollback"].includes(parsed.kind)) {
           let described
           try { described = await cases.describe(parsed.caseId) } catch (error) { return say(rejection(error)) }
           if (described.state === "missing") return say("Unknown case: " + parsed.caseId)
@@ -80,21 +80,6 @@ export async function defineCommand(ctx, deps, cases) {
               return say("Rolled back to " + parsed.verdictId + " on " + parsed.caseId + "; the historical verdict is current again. " + statusLine(parsed.caseId, result.evaluation))
             }
           } catch (error) { return say(rejection(error)) }
-          const caseFile = cases.fileOf(parsed.caseId)
-          const prompt = [
-            "REVERIFY CASE " + parsed.caseId,
-            "CASE FILE: " + caseFile,
-            "CURRENT CONTENT KEY K: " + described.evaluation.K,
-            "",
-            "Re-verify this case independently.",
-            "1. Read the case file; do not trust a paraphrase of it.",
-            "2. If the case has no verdict, record one with truth_verdict first; the reviews must bind to the resulting K.",
-            "3. Start BOTH reviewers (" + deps.reviewerIds.join(" and ") + ") with the subagent tool. Give each exactly: the case id, the case file path, and the content key printed in the file as reviewedKey.",
-            "4. End your turn after starting them. Reviewer results arrive asynchronously as background results; do not claim reviews you have not received.",
-            "5. When a background result arrives, compare it with the verdict. A support review needs a checkable reference and, if it claims a replication, the replication block. A challenge or refuted replication means record a new verdict (CONTESTED or revised) with predictionOutcome and explain the change.",
-            "Calibration is the human's; leave it unchanged.",
-          ].join("\n")
-          return send(prompt)
         }
 
         if (parsed.kind === "act") {
@@ -131,18 +116,26 @@ export async function defineCommand(ctx, deps, cases) {
             "RULEBOOK: " + rulebook,
             "PLAYBOOKS: " + playbooks,
             "",
-            "Investigate this case in this order. Record each step with the truth_* tools; the ledger derives the status, so never state a stronger status than it returns.",
-            "1. Read the rulebook and the playbooks. Classify the truthType with a rationale (truth_classify).",
-            "2. Record a testable hypothesis with an IF-THEN prediction and a read-only test design (truth_hypothesis).",
-            "3. Gather evidence with source, ref, claim and accessedAt where relevant (truth_evidence). For runtime facts, prefer actual tool calls and registries over documents.",
-            "4. Attack the claim: record a counterexample (truth_falsify outcome survives). Resolve it only with a withstood entry that names the counterexample id.",
-            "5. Record your own second-path replication (truth_replicate). It is for the report; it is not the independent peer replication.",
-            "6. Record the verdict with claim, confidence, requested status, falsification test, and predictionOutcome (truth_verdict).",
-            "7. Start BOTH reviewers (" + deps.reviewerIds.join(" and ") + ") with the subagent tool. Give each the case id, the case file path, and the current content key K as reviewedKey. Tell each to read the file itself, re-check the refs, replicate independently, and record exactly one truth_peer_review.",
-            "8. End your turn after starting them. Their results arrive asynchronously. When a background result arrives, compare it with the verdict; if it challenges or refutes, record a new verdict with predictionOutcome and explain.",
-            "9. Calibration is the human's. Do not record truth_calibrate on the human's behalf.",
+            "1. Restate the user's question in one sentence and state what they will do with the answer (understand, publish, act, correct). Do not record entries yet.",
+            "2. Choose a depth and state it:",
+            "   - quick: exploratory or answerable with 1-2 read-only checks. Record the quick path, then stop at the honest status and report. Do not start reviewers.",
+            "   - full: the claim will be acted on or published, the user explicitly asked for FOUND or review, or the case corrects an existing one.",
+            "   If the intent is ambiguous or the claim is consequential and the user has not chosen, ask ONE question with the question tool: Quick answer (no reviewers) / Full review (two reviewers, slower) / Cancel. Wait for the answer. If the intent is clearly quick and low-stakes, state that and proceed without blocking; offer full at the end.",
             "",
-            "Layering: the full procedure is for claims you will act on, publish, or use to correct an existing case. Exploratory working judgment may stop at PROBABLE; say what is missing instead of recording ceremony just to reach FOUND.",
+            "Quick path (default):",
+            "3. Read the rulebook and at most one relevant playbook. Classify the truthType with a rationale (truth_classify).",
+            "4. Record a testable hypothesis with an IF-THEN prediction and a read-only test design (truth_hypothesis), before evidence.",
+            "5. Gather evidence with source, ref, claim, tier and accessedAt where relevant (truth_evidence). For runtime facts, prefer actual calls and registries over documents.",
+            "6. Attack the claim: record a counterexample (truth_falsify outcome survives). Resolve it only with a withstood entry that names the counterexample id.",
+            "7. Record the verdict with claim, confidence, requested status, falsification test and predictionOutcome (truth_verdict).",
+            "8. Report answer first, then the derived status, then only the missing conditions that matter. Do not start reviewers. End with one line: 'For independent review, say full.'",
+            "",
+            "Full path (only after the user confirms or explicitly asked):",
+            "9. Start BOTH reviewers (" + deps.reviewerIds.join(" and ") + ") with the subagent tool. Give each the case id, the case file path, and the current content key K as reviewedKey. Tell each to read the file itself, re-check the refs, replicate independently and record exactly one truth_peer_review.",
+            "10. End your turn after starting them. Reviewer results arrive asynchronously; do not claim reviews you have not received. When a background result arrives, compare it with the verdict; if it challenges or refutes, record a new verdict with predictionOutcome and explain.",
+            "11. Calibration is the human's. Do not record truth_calibrate on the human's behalf.",
+            "",
+            "The requested status is an upper bound; never present it as derived. The full procedure is for claims you will act on, publish, or use to correct a case. Exploratory judgment stops at PROBABLE with the missing conditions named.",
           ].join("\n")
           return send(prompt)
         } catch (error) {

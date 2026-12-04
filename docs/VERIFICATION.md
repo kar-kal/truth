@@ -74,6 +74,13 @@ Surface deletion only: no tool, command, condition or runtime behavior changed. 
 v2.1 acceptance case still derives `FOUND`. v2.2.1 only aligned
 `plugin/package.json` with the release tag.
 
+### v2.3
+
+UX-only change: one investigation entry, depth proposed by the model and confirmed by
+the user, and `/case verify` retired. The ledger, tools, conditions and K are unchanged.
+Prompt regression tests cover the depth gate; the v2.1 acceptance case still derives
+`FOUND`.
+
 ## What is not verified
 
 - Reviewer cognition: separate sessions and roles do not prove independent judgment.

@@ -4,7 +4,7 @@ import { COMMANDS } from "./commands.js"
 
 const CASE_ID = /^case-\d{8}-[a-z0-9]+$/
 
-const formOf = (verb) => "/case " + verb + " " + COMMANDS[verb].args.join(" ")
+const formOf = (verb) => ["/case", verb, ...COMMANDS[verb].args].join(" ").trim()
 
 export const USAGE = [
   "USAGE",
@@ -12,12 +12,12 @@ export const USAGE = [
   ...Object.keys(COMMANDS).map((verb) => "  " + formOf(verb).padEnd(44) + " " + COMMANDS[verb].help),
 ].join("\n")
 
-export const SUMMARY = "Open a truth case or inspect the ledger: " + ["/case <task description>", ...Object.keys(COMMANDS).map(formOf)].join(", ")
+export const SUMMARY = "Open a truth case: answer at the shallowest honest status; full review only after you confirm."
 
 const isVerb = (word) => Object.hasOwn(COMMANDS, word)
 const idForm = (verb) => formOf(verb)
 
-// One of: open(question) · ledger(query?) · rules · show · verify · act · rereview ·
+// One of: open(question) · ledger(query?) · rules · show · act · rereview ·
 // reanchor · waive · budget · overrule · rollback · case-id · usage(expected?)
 export function parseCommand(text) {
   let trimmed = String(text ?? "").trim()
@@ -26,6 +26,9 @@ export function parseCommand(text) {
   if (!trimmed) return { kind: "usage" }
   const [head, ...rest] = trimmed.split(/\s+/)
   const restText = trimmed.slice(head.length).trim()
+  if (head === "verify") {
+    return { kind: "usage", expected: "/case verify was retired: open the case and confirm full review in the conversation" }
+  }
   if (!isVerb(head)) {
     return CASE_ID.test(trimmed) ? { kind: "case-id", caseId: trimmed } : { kind: "open", question: trimmed }
   }

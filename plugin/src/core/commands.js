@@ -16,11 +16,6 @@ export const COMMANDS = Object.freeze({
     help: "render a case: status, missing, chain, content key",
     kind: "read",
   },
-  verify: {
-    args: ["<caseID>"],
-    help: "have both reviewers re-review a case",
-    kind: "read",
-  },
   act: {
     args: ["<caseID>", "<action>"],
     help: "request consent for an external action",
