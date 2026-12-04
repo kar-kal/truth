@@ -51,6 +51,8 @@ export function defineTools(deps, cases) {
         source: { type: "string" },
         ref: { type: "string" },
         claim: { type: "string" },
+        accessedAt: { type: "string" },
+        version: { type: "string" },
       }, ["source", "ref", "claim"]),
       ...codemode,
       execute: (input, context) => executeWrite("truth_evidence", input, context, (record, entries, provenance) =>

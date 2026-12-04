@@ -45,13 +45,16 @@ export async function defineCommand(ctx, deps, cases) {
 
         if (parsed.kind === "case-id") {
           const k = await cases.kOf(parsed.caseId)
-          return say(k !== null ? "Case " + parsed.caseId + " exists (K " + k.slice(0, 12) + "…). Use /case verify " + parsed.caseId : "Unknown case: " + parsed.caseId)
+          if (k.state === "legacy") return say("Case " + parsed.caseId + " is a legacy case from the previous engine; it migrates only on the owner's request.")
+          if (k.state === "missing") return say("Unknown case: " + parsed.caseId)
+          return say("Case " + parsed.caseId + " exists (K " + k.k.slice(0, 12) + "…). Use /case verify " + parsed.caseId)
         }
 
         if (parsed.kind === "rereview") {
           const r = await cases.rereview(parsed.caseId, input.sessionID)
           if (!r.ok) {
             if (r.kind === "unknown") return say("Unknown case: " + parsed.caseId)
+            if (r.kind === "legacy") return say("Case " + parsed.caseId + " is a legacy case from the previous engine; it migrates only on the owner's request.")
             if (r.kind === "busy") return say("The case ledger is busy (LedgerBusy); try again.")
             return say("Rereview failed: " + (r.message ?? "unknown"))
           }
@@ -60,7 +63,8 @@ export async function defineCommand(ctx, deps, cases) {
 
         if (parsed.kind === "verify") {
           const k = await cases.kOf(parsed.caseId)
-          if (k === null) return say("Unknown case: " + parsed.caseId)
+          if (k.state === "legacy") return say("Case " + parsed.caseId + " is a legacy case from the previous engine; it migrates only on the owner's request.")
+          if (k.state === "missing") return say("Unknown case: " + parsed.caseId)
           const caseFile = join(deps.casesDir, parsed.caseId + ".md")
           const prompt = [
             "REVERIFY CASE " + parsed.caseId,
@@ -78,7 +82,8 @@ export async function defineCommand(ctx, deps, cases) {
 
         if (parsed.kind === "act") {
           const k = await cases.kOf(parsed.caseId)
-          if (k === null) return say("Unknown case: " + parsed.caseId)
+          if (k.state === "legacy") return say("Case " + parsed.caseId + " is a legacy case from the previous engine; it migrates only on the owner's request.")
+          if (k.state === "missing") return say("Unknown case: " + parsed.caseId)
           const token = randomBytes(deps.config.approvalBytes).toString("hex")
           const r = await cases.mutate(parsed.caseId, "act:" + input.sessionID, (record, entries) => {
             const nowMs = deps.now()

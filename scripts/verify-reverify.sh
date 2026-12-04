@@ -11,7 +11,7 @@ BEFORE=$(file_mtime "$(case_file "$CASE")")
 run_case "$SESSION" "verify $CASE"
 wait_until "$CASE to be re-verified (a case the plugin no longer lists answers Unknown case and never changes)" \
   has_changed_since "$CASE" "$BEFORE" "$SESSION"
-grep -q -- '^- truth-skeptic:' "$(case_file "$CASE")" || fail "no skeptic review"
-grep -q -- '^- truth-advocate:' "$(case_file "$CASE")" || fail "no advocate review"
+grep -q -E '^- R[0-9]+ truth-skeptic:' "$(case_file "$CASE")" || fail "no skeptic review"
+grep -q -E '^- R[0-9]+ truth-advocate:' "$(case_file "$CASE")" || fail "no advocate review"
 echo "VERIFY OK: $CASE re-verified"
-grep -E '^status:' "$(case_file "$CASE")" | tail -2
+grep -E '^(Derived status|Content key K):' "$(case_file "$CASE")" | tail -2

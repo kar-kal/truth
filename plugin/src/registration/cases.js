@@ -125,10 +125,24 @@ export function caseService(deps) {
     return { ok: false, kind: "error", message: err?.message ?? "rereview failed" }
   }
 
-  return { casesDir, listCaseIds, create, mutate, rereview, kOf: async (caseId) => {
-    const loaded = await loadCase(casesDir, caseId, { headStore: deps.headStore })
-    return loaded ? currentK(loaded.record.entries) : null
-  } }
+  return {
+    casesDir,
+    listCaseIds,
+    create,
+    mutate,
+    rereview,
+    kOf: async (caseId) => {
+      let loaded
+      try {
+        loaded = await loadCase(casesDir, caseId, { headStore: deps.headStore })
+      } catch (e) {
+        if (e.code === "CASE_FILE_MALFORMED") return { state: "legacy" }
+        throw e
+      }
+      if (!loaded) return { state: "missing" }
+      return { state: "ok", k: currentK(loaded.record.entries) }
+    },
+  }
 }
 
 export async function renameAtomic(from, to) {

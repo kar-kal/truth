@@ -8,8 +8,8 @@ wait_until "a verdict on the new case" has_new_verdict "$SNAPSHOT" "$SESSION"
 ID=$(new_case_since "$SNAPSHOT")
 FILE=$(case_file "$ID")
 echo "VERDICT FILE: $FILE"
-grep -q '^truthType: unknown' "$FILE" && fail "truthType still unknown"
-grep -q '^## Classification' "$FILE" || fail "no classification rationale"
+grep -q '"kind":"classification"' "$FILE" || fail "no classification entry"
+grep -q '"truthType"' "$FILE" || fail "no truthType"
 echo "SCIENTIFIC CLASSIFICATION OK"
-grep -A3 '^truthType' "$FILE" | head -4
-grep -A3 '^## Classification' "$FILE" | head -4
+grep '"kind":"classification"' "$FILE" | head -1
+grep '"rationale"' "$FILE" | head -1

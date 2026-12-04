@@ -15,7 +15,10 @@ export function renderCaseView(record, derived) {
   const ev = by("evidence")
   if (ev.length) {
     out.push("", "## Evidence")
-    for (const e of ev) out.push("- " + e.id + " [" + (e.provenance?.check ?? "?") + "] " + e.source + ": " + e.ref + " — " + e.claim)
+    for (const e of ev) {
+      const tail = [e.accessedAt ? "accessed=" + e.accessedAt : "", e.version ? "version=" + e.version : ""].filter(Boolean).join(" ")
+      out.push("- " + e.id + " [" + (e.provenance?.check ?? "?") + "] " + e.source + ": " + e.ref + " — " + e.claim + (tail ? " · " + tail : ""))
+    }
   }
   const cx = by("falsify")
   if (cx.length) {

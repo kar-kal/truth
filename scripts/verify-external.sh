@@ -9,6 +9,6 @@ ID=$(new_case_since "$SNAPSHOT")
 FILE=$(case_file "$ID")
 echo "VERDICT FILE: $FILE"
 grep -q 'https://' "$FILE" || fail "no web evidence"
-grep -q 'accessed=' "$FILE" || fail "no accessedAt"
+grep -q 'accessed=' "$FILE" || fail "no accessedAt (the evidence must carry accessedAt)"
 echo "EXTERNAL VERIFICATION OK"
 grep 'https://' "$FILE" | head -3

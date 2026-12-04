@@ -32,7 +32,7 @@ export function digest(value) {
 // lands back on the same K (the K1-K2-K1 case). The chain head digests full entries —
 // integrity needs every byte, the content key needs only the basis.
 const CONTENT_FIELDS = {
-  evidence: ["kind", "source", "ref", "claim"],
+  evidence: ["kind", "source", "ref", "claim", "accessedAt", "version"],
   falsify: ["kind", "counterexample", "outcome", "resolves"],
   hypothesis: ["kind", "hypothesis", "prediction", "testDesign", "controls", "uncertainty", "alternatives"],
   verdict: ["kind", "claim", "confidence", "status", "falsificationTest"],

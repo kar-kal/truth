@@ -109,7 +109,13 @@ has_new_case() { [ -n "$(new_case_since "$1")" ]; }
 has_new_verdict() {
   session_alive "$2" || fail "session $2 went away while a verdict was pending"
   id=$(new_case_since "$1")
-  [ -n "$id" ] && grep -q '^status: verdict' "$(case_file "$id")"
+  [ -n "$id" ] && grep -q '"kind":"verdict"' "$(case_file "$id")"
+}
+
+has_peer_reviews() {
+  session_alive "$2" || fail "session $2 went away while peer reviews were pending"
+  id=$(new_case_since "$1")
+  [ -n "$id" ] && grep -q '"kind":"review"' "$(case_file "$id")"
 }
 
 has_changed_since() {
@@ -134,6 +140,6 @@ wait_until() {
 # latest_verdict_case: the most recently written case file that has reached a verdict.
 latest_verdict_case() {
   ls -t "$CASES"/case-*.md 2>/dev/null | while IFS= read -r file; do
-    if grep -q '^status: verdict' "$file"; then basename "$file" .md; break; fi
+    if grep -q '"kind":"verdict"' "$file"; then basename "$file" .md; break; fi
   done
 }

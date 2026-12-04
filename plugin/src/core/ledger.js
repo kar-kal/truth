@@ -38,7 +38,10 @@ function append(entries, entry) {
 export function addEvidence(entries, input, provenance, at2) {
   if (!str(input.source) || !str(input.ref) || !str(input.claim)) throw ledgerError("evidence needs non-empty source, ref and claim")
   if (!CHECKS.includes(provenance?.check)) throw ledgerError("provenance.check must be verified | unverified | legacy")
-  return append(entries, { id: mint(entries, "evidence"), kind: "evidence", source: input.source, ref: input.ref, claim: input.claim, at: at(at2), provenance })
+  const entry = { id: mint(entries, "evidence"), kind: "evidence", source: input.source, ref: input.ref, claim: input.claim, at: at(at2), provenance }
+  if (str(input.accessedAt)) entry.accessedAt = input.accessedAt
+  if (str(input.version)) entry.version = input.version
+  return append(entries, entry)
 }
 
 export function addFalsify(entries, input, provenance, at2) {

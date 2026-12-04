@@ -64,7 +64,7 @@ test("the case helpers tell a new case apart from the ones that already exist", 
     "set -e",
     `SNAPSHOT=$(mktemp); case_ids > "$SNAPSHOT"`,
     `[ -z "$(new_case_since "$SNAPSHOT")" ]`,
-    `printf '# new\\nstatus: verdict\\n' > "$(case_file case-20261204-bbbbb)"`,
+    `printf '# new\\n{"kind":"verdict"}\\n' > "$(case_file case-20261204-bbbbb)"`,
     `has_new_case "$SNAPSHOT"`,
     `[ "$(new_case_since "$SNAPSHOT")" = "case-20261204-bbbbb" ]`,
     `[ -f "$(case_file "$(new_case_since "$SNAPSHOT")")" ]`,
@@ -145,7 +145,7 @@ test("from a fresh session to the verdict: the helpers agree on what a case is c
   await startProbe(cli, base)
   const cases = join(base, ".opencode", "cases")
   await mkdir(cases, { recursive: true })
-  await writeFile(join(cases, "case-20261204-abcde.md"), "# case-20261204-abcde\nstatus: verdict\n")
+  await writeFile(join(cases, "case-20261204-abcde.md"), "# case-20261204-abcde\n{\"kind\":\"verdict\"}\n")
   const { stdout } = await run("sh", ["-c", `
 . "${lib}";
 set -e
@@ -155,7 +155,7 @@ wait_until "a verdict" has_new_verdict "$SNAPSHOT" "$SESSION"
 ID=$(new_case_since "$SNAPSHOT")
 [ "$ID" = "case-20261204-abcde" ]
 [ -f "$(case_file "$ID")" ]
-[ "$(grep -m1 '^status:' "$(case_file "$ID")")" = "status: verdict" ]
+  [ "$(grep -m1 '"kind":"verdict"' "$(case_file "$ID")")" = '{"kind":"verdict"}' ]
 echo "verdict-ok"
 `], { env: { ...probeEnv(cli, base), TRUTH_TIMEOUT_S: "15", TRUTH_POLL_S: "1" } })
   assert.equal(stdout.trim(), "verdict-ok")
