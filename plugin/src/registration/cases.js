@@ -37,52 +37,51 @@ export function caseService(deps) {
     return { state: "ok", ...derive(loaded) }
   }
 
+  async function command(id, name, fields, provenance, options = {}) {
+    const loaded = await store.command(id, name, fields, provenance, stamp(), options)
+    return { state: "ok", ...derive(loaded) }
+  }
+
   async function rereview(id, provenance) {
     let waivedIds = []
-    const loaded = await store.command(id, "rereview", (entries) => {
+    const result = await command(id, "rereview", (entries) => {
       waivedIds = project(entries).openUnverified.map((entry) => entry.id)
       return { waivedIds }
-    }, provenance, stamp(), { allowMismatch: true })
-    return { state: "ok", ...derive(loaded), waivedIds }
+    }, provenance, { allowMismatch: true })
+    return { ...result, waivedIds }
   }
 
   async function reanchor(id, provenance) {
-    const loaded = await store.command(id, "reanchor", {}, provenance, stamp(), { allowMismatch: true })
-    return { state: "ok", ...derive(loaded) }
+    return command(id, "reanchor", {}, provenance, { allowMismatch: true })
   }
 
   async function waive(id, ids, provenance) {
-    const loaded = await store.command(id, "waive", (entries) => {
+    return command(id, "waive", (entries) => {
       assertWaivable(entries, ids)
       return { waivedIds: ids }
-    }, provenance, stamp())
-    return { state: "ok", ...derive(loaded) }
+    }, provenance)
   }
 
   async function overrule(id, reviewId, reason, provenance) {
-    const loaded = await store.command(id, "overrule", (entries) => {
+    return command(id, "overrule", (entries) => {
       assertOverrulable(entries, reviewId)
       return { reviewId, reason }
-    }, provenance, stamp())
-    return { state: "ok", ...derive(loaded) }
+    }, provenance)
   }
 
   async function rollback(id, verdictId, provenance) {
-    const loaded = await store.command(id, "rollback", (entries) => {
+    return command(id, "rollback", (entries) => {
       assertRollbackTarget(entries, verdictId)
       return { verdictId }
-    }, provenance, stamp())
-    return { state: "ok", ...derive(loaded) }
+    }, provenance)
   }
 
   async function budgetReset(id, provenance) {
-    const loaded = await store.command(id, "budget", (entries) => ({ budgetKey: project(entries).K }), provenance, stamp())
-    return { state: "ok", ...derive(loaded) }
+    return command(id, "budget", (entries) => ({ budgetKey: project(entries).K }), provenance)
   }
 
   async function act(id, action, token, provenance) {
-    const loaded = await store.command(id, "act", { action, token }, provenance, stamp())
-    return { state: "ok", ...derive(loaded) }
+    return command(id, "act", { action, token }, provenance)
   }
 
   async function list(query = null) {

@@ -52,7 +52,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 
 ## 最终目的（验收标准）
 
-- ✅ 测试全绿：35/35（unit + contract + adapters + architecture）。
+- ✅ 测试全绿：36/36（unit + contract + adapters + architecture）。
 - ✅ CI 绿：v2 run 47312266908；main run 47312443895（ubuntu-latest / Node 22）。
 - ✅ 安装：文件方式、`curl | sh` 方式、卸载、重复安装幂等（`scripts/install-test.sh`）。
 - ✅ 运行时验收 7/7：注册加载；FOUND 主路径；reviewer 身份/K/复现；CONTESTED→overrule；主模型越权拒绝；安装/卸载；35 测试 + smoke。
@@ -68,6 +68,16 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ **E3 命令表与单向追加**：`core/commands.js` 是唯一命令词汇；grammar/constants/schema 派生；`casestore` 收敛为 `withCase` 一条追加路径，领域校验由 `registration/cases` 回调传入；删除 `projectionOf` / `isAbsolute` re-export / `str` export。
 - ✅ **E4 安装瘦身**：只安装 `plugin/src`、`package.json`、`references/`、`scripts/config_edit.py`；不装测试和开发脚本（220K → 180K）。
 - ✅ **E5 验收**：35/35 测试；`scripts/verify.sh` 全绿；v2.1 真实运行时 `case-20261204-b841c5` FOUND（L1 + H 先于 E + 独立会话 reviewer）；CI run 47320717331。
+
+## v2.2 表面删除（2026-12-04）
+
+计划见 `V2.2-PLAN.md`。没有新工具/命令/条件/行为。
+
+- ✅ 删除 `commands.js` 的重复 `rules` 分支与六个 healing 命令的重复 try/catch。
+- ✅ `cases.js` 收敛为 `command()` 包装；七个方法只保留参数与领域校验。
+- ✅ `summaryOf` 从 `core/schema.js` 移到 `adapters/render.js`；core 只保留形状与 K。
+- ✅ 删除 schema 未使用导出；架构守卫增加“展示不得回到 core”。
+- ✅ 源码 2069 → 2055（-14）；测试 36/36；verify 待跑；CI 待推送。
 
 ## 风险与边界（如实披露）
 

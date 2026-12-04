@@ -46,6 +46,12 @@ test("dependencies point inward", async () => {
   }
 })
 
+test("presentation stays out of the core", async () => {
+  const files = await sources()
+  assert.doesNotMatch(files["core/schema.js"], /summaryOf|renderCase/)
+  assert.match(files["adapters/render.js"], /function summaryOf/)
+})
+
 test("the installer ships runtime only", async () => {
   const install = await readFile(join(root, "..", "install.sh"), "utf8")
   assert.match(install, /rm -rf "\$DEST\/plugin\/test"/)

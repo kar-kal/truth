@@ -5,9 +5,10 @@ counterexamples, replicated, reviewed by independent subagents, and only then ea
 `FOUND`. The engine is a ledger, not a chat prompt. The model records facts; the ledger
 derives the status and names exactly what is missing.
 
-This is the v2.1 refinement of the v2 clean-room rebuild. v2 removed the v1 code and
-the second state calculation; v2.1 tightens the theory into three predicates and two
-tables without adding tools or commands. The v1 implementation is sealed at git tag
+This is the v2.2 surface-deletion follow-up of the v2 clean-room rebuild. v2 removed
+the v1 code and the second state calculation; v2.1 tightened the theory into three
+predicates and two tables; v2.2 removes the last orchestration duplication and moves
+presentation out of the core, without adding tools or commands. The v1 implementation is sealed at git tag
 `v1-archive`; v2 shares the policy documents but none of v1's source.
 
 ## Quick start
@@ -144,7 +145,7 @@ automatically.
 sh scripts/verify.sh
 ```
 
-Runs 35 unit/contract/architecture tests, an end-to-end ledger smoke run, and an
+Runs 36 unit/contract/architecture tests, an end-to-end ledger smoke run, and an
 install/uninstall test against a throwaway home. The same script runs in CI
 (`.github/workflows/verify.yml`). The installed footprint is runtime only: tests and
 development scripts are not copied.
@@ -160,7 +161,8 @@ Runtime acceptance performed on OpenCode v2.4.4 (2026-12-04):
   before evidence, and a real reviewer in a different session; the review's replication
   is `declared`, and the platform did not expose a model id (`null`, not guessed).
 
-These are runtime observations, not unit tests. Snapshots are committed at
+v2.2 changes no runtime behavior; the v2.1 case remains the current runtime acceptance.
+Snapshots are committed at
 `docs/runtime-acceptance-case-20261204-75bf1a.md` and
 `docs/runtime-acceptance-case-20261204-b841c5.md`; live files remain in the user's
 `.opencode/cases` directory.

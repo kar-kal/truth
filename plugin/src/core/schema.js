@@ -1,5 +1,6 @@
-// One registry of entry shapes. Tools, the ledger, K, the renderer and the projector
-// all read this file, so a field cannot exist in one layer and silently drift in another.
+// One registry of entry shapes: fields, enums, K membership and field-level validation.
+// State-dependent invariants (targets, budgets, K binding, append rules) live in ledger.js;
+// presentation lives in adapters/render.js. This file stays shape-only.
 import {
   TRUTH_TYPES, PREDICTION_OUTCOMES, REVIEW_VERDICTS, CONSENT_DECISIONS,
   CALIBRATION_DECISIONS, STATUSES, FALSIFY_OUTCOMES, REPLICATION_OUTCOMES,
@@ -198,7 +199,7 @@ function validateCommand(entry) {
   }
 }
 
-export function contentOf(entry) {
+function contentOf(entry) {
   const spec = SPECS[entry.kind]
   if (!spec || !spec.k) return null
   const picked = { kind: entry.kind }
@@ -215,22 +216,3 @@ export function contentKey(parts) {
   return digest(canonical(parts))
 }
 
-export function summaryOf(entry) {
-  switch (entry.kind) {
-    case "classification": return entry.truthType + " — " + entry.rationale
-    case "hypothesis": return entry.hypothesis
-    case "evidence": return (entry.tier ?? "?") + " " + entry.source + " · " + entry.ref + " — " + entry.claim
-    case "falsify": return entry.outcome + (entry.resolves ? " resolves " + entry.resolves : "") + " — " + entry.counterexample
-    case "replication": return entry.method + " — " + entry.result
-    case "verdict": return entry.status + " " + entry.confidence + " — " + entry.claim
-    case "review": return entry.reviewer + " " + entry.verdict
-      + (entry.provenance?.model ? " · " + entry.provenance.model : "")
-      + (entry.replication ? " (replication " + entry.replication.outcome + ")" : "")
-    case "calibration": return entry.decision + (entry.note ? " — " + entry.note : "")
-    case "consent": return entry.decision + " — " + entry.action
-    case "command": return entry.command + (entry.reason ? " — " + entry.reason : "")
-    default: return String(entry.kind)
-  }
-}
-
-export { nonEmpty, isRecord }

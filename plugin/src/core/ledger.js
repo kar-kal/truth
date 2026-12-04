@@ -1,6 +1,7 @@
-// Ledger operations. Append-only: every operation validates, mints an id, and returns
-// a new array; nothing is edited or deleted. Budgets, stale review keys, fabricated
-// resolutions and unconsented actions fail closed here.
+// State transitions over the append-only ledger. Entry shapes live in schema.js; this
+// file owns the rules that depend on other entries: budgets, stale review keys,
+// fabricated resolutions and unconsented actions. Every operation mints an id and
+// returns a new array; nothing is edited or deleted.
 import { SPECS, validateEntry } from "./schema.js"
 import { project } from "./projection.js"
 import { REVIEW_BUDGET } from "./constants.js"

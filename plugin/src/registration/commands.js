@@ -48,50 +48,38 @@ export async function defineCommand(ctx, deps, cases) {
           }
         }
 
-        if (parsed.kind === "rules") return say(await readRules())
-
         if (["show", "verify", "rereview", "reanchor", "waive", "budget", "overrule", "rollback"].includes(parsed.kind)) {
           let described
           try { described = await cases.describe(parsed.caseId) } catch (error) { return say(rejection(error)) }
           if (described.state === "missing") return say("Unknown case: " + parsed.caseId)
           if (parsed.kind === "show") return say(renderCase(described))
-          if (parsed.kind === "rereview") {
-            try {
+          try {
+            if (parsed.kind === "rereview") {
               const result = await cases.rereview(parsed.caseId, provenance("rereview", { caseId: parsed.caseId }))
               return say("Rereview recorded on " + parsed.caseId + ": waived " + (result.waivedIds.length ? result.waivedIds.join(", ") : "nothing")
                 + "; the review budget is reset and the chain is re-anchored. " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
-          if (parsed.kind === "reanchor") {
-            try {
+            }
+            if (parsed.kind === "reanchor") {
               const result = await cases.reanchor(parsed.caseId, provenance("reanchor", { caseId: parsed.caseId }))
               return say("Re-anchored " + parsed.caseId + " at the human-verified state. " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
-          if (parsed.kind === "waive") {
-            try {
+            }
+            if (parsed.kind === "waive") {
               const result = await cases.waive(parsed.caseId, parsed.ids, provenance("waive", { caseId: parsed.caseId, ids: parsed.ids }))
               return say("Waived " + parsed.ids.join(", ") + " on " + parsed.caseId + ". " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
-          if (parsed.kind === "budget") {
-            try {
+            }
+            if (parsed.kind === "budget") {
               const result = await cases.budgetReset(parsed.caseId, provenance("budget reset", { caseId: parsed.caseId }))
               return say("Review budget reset for the current content key on " + parsed.caseId + ". " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
-          if (parsed.kind === "overrule") {
-            try {
+            }
+            if (parsed.kind === "overrule") {
               const result = await cases.overrule(parsed.caseId, parsed.reviewId, parsed.reason, provenance("overrule", { caseId: parsed.caseId, reviewId: parsed.reviewId, reason: parsed.reason }))
               return say("Overruled " + parsed.reviewId + " on " + parsed.caseId + " with the reason recorded; history is unchanged. " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
-          if (parsed.kind === "rollback") {
-            try {
+            }
+            if (parsed.kind === "rollback") {
               const result = await cases.rollback(parsed.caseId, parsed.verdictId, provenance("rollback", { caseId: parsed.caseId, verdictId: parsed.verdictId }))
               return say("Rolled back to " + parsed.verdictId + " on " + parsed.caseId + "; the historical verdict is current again. " + statusLine(parsed.caseId, result.evaluation))
-            } catch (error) { return say(rejection(error)) }
-          }
+            }
+          } catch (error) { return say(rejection(error)) }
           const caseFile = cases.fileOf(parsed.caseId)
           const prompt = [
             "REVERIFY CASE " + parsed.caseId,
