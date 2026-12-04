@@ -115,7 +115,7 @@
 - 已完成的部分见 §3。
 - 未做：lib.sh 改写之后，smoke 之外的运行时场景还没有跑过（owner：暂不跑）；A8；按模块的覆盖率数字先报告、不设阈值（D13 已批：不设 CI 门槛，D2 里程碑先量基线）。
 
-### AD-10 仓库与安装 ◐
+### AD-10 仓库与安装 ✔
 - `install.sh` 以文本方式修改配置：容错 JSONC、保留注释、先备份。
 - `TRUTH_REF` 固定安装的提交或标签。
 - CI 的 action 按 SHA 固定（D14 已批，2026-12-04 随 v7 落地：checkout 与 setup-node 均固定，带版本注释）；版本升级 = bump SHA。
@@ -143,7 +143,7 @@
 | A9 | 干净检出下 `scripts/verify.sh` 通过；按模块报告覆盖率（无阈值，D13 已批） |
 | A10 | 迁移只用夹具：旧版案卷、旧版 storage 记录、events 键被排除、无文件的案件需要确认、legacy 条目的标记与豁免 |
 | A11 | ✔ 已完成：`plugin/test/grammar.test.js`、`command.test.js` |
-| A12 | ✔ 已完成：`plugin/test/install.test.js`；JSONC 容错待 AD-10 |
+| A12 | ✔ 已完成：`plugin/test/install.test.js`（含 JSONC 容错、备份与 TRUTH_REF 的钉定测试） |
 | A13 | 对人文档不复述 FOUND：README 与 PLAN.md 各含指向 scoring.md 的指针句、不含八条条件的复述（仓库 lint） |
 
 ## 6. P0 探针
@@ -163,7 +163,7 @@ P0 开始时，先把案卷里所有行号引用按当时的代码重新锚定�
 
 ## 7. 阶段
 
-P0 探针 → P1 `core/` 与纯测试（含 AD-4 的 A2）→ P2 `adapters/`（锁重写、单文件账本、A6）→ P3 `registration/` 与契约测试（A3、A4）→ P4 迁移夹具（A10）→ P5 验证与 CI（A8、A9）→ P6 文档与安装（AD-10）→ P7 运行时验收。每个阶段在分支上单独提交、单独验收；已安装副本只在 owner 确认后更新。
+P0 探针 ✔ → P1 `core/` 与纯测试 ✔（含 AD-4 的 A2）→ P2 `adapters/`（锁重写、单文件账本、A6）✔ → P3 `registration/` 与契约测试（A3、A4）✔ → P4 迁移夹具（A10）✔ → P5 验证与 CI（A8、A9）✔ → P6 文档与安装（AD-10）→ P7 运行时验收。每个阶段在分支上单独提交、单独验收；已安装副本只在 owner 确认后更新。
 
 ## 8. owner 的决定
 
@@ -175,7 +175,7 @@ P0 探针 → P1 `core/` 与纯测试（含 AD-4 的 A2）→ P2 `adapters/`（�
 | D4 | 52 份遗留案卷从仓库删除；案件目录不入库 | ✔ 已执行 |
 | D4b | 本机归档的 14 份未裁决 smoke 案卷 | ✔ 已删除 |
 | D5 | 删除 `plugin/node_modules` 与 `scripts/tui-smoke.py` | ✔ 已执行 |
-| D6 | 遗留的 storage 键（旧 project 下的 65 条记录） | ✔ **已批（2026-12-04）**：D2 验收后删除；删除是破坏性动作，届时仍需 owner 对清单再确认 |
+| D6 | 遗留的 storage 键（旧 project 下的遗留记录，2026-12-04 实测 11 条） | ✔ **已批（2026-12-04）**：D2 验收后删除；删除是破坏性动作，届时仍需 owner 对清单再确认 |
 | D7 | 更新已安装副本 | ✔ 已执行，副本与 `main` 同步 |
 | D8 | 游戏化的范围 | ✔ **已批（2026-12-04）**：冻结在展示层，永不进入守卫/门槛/派生状态；D2 落地时从账本派生 |
 | D9 | 推送 | ✔ 已推送 |

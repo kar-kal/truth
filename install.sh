@@ -6,6 +6,8 @@ REPO_URL="${TRUTH_REPO:-git@github.com:kar-kal/truth.git}"
 REPO_HTTPS="${TRUTH_REPO_HTTPS:-$(printf '%s' "$REPO_URL" | sed -E 's#^git@([^:/]+):#https://\1/#; s#^ssh://git@([^/]+)/#https://\1/#')}"
 DEST="${TRUTH_HOME:-$HOME/.config/opencode/plugins/truth}"
 CFG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
+# TRUTH_REF pins the installation to a commit or tag (AD-10). Empty means the default branch.
+REF="${TRUTH_REF:-}"
 
 if [ ! -f "$CFG" ]; then
   mkdir -p "$(dirname "$CFG")"
@@ -22,19 +24,19 @@ else
   fi
 fi
 
-python3 - "$CFG" "$DEST/plugin" <<'PY'
-import json, os, sys
-path, dest = sys.argv[1], sys.argv[2]
-with open(path, encoding="utf-8") as f:
-    cfg = json.load(f)
-plugins = [p for p in cfg.get("plugins", []) if p != dest]
-plugins.append(dest)
-cfg["plugins"] = plugins
-tmp = path + ".tmp"
-with open(tmp, "w", encoding="utf-8") as f:
-    json.dump(cfg, f, indent=2, ensure_ascii=False)
-    f.write("\n")
-os.replace(tmp, path)
-PY
+if [ -n "$REF" ]; then
+  # A pinned ref must exist: a failed fetch or checkout aborts the install, it does not
+  # fall back to the default branch.
+  git -C "$DEST" fetch --depth 1 origin "$REF"
+  git -C "$DEST" checkout -q --detach "$REF"
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+# config_edit.py sits next to the scripts; both invocation styles resolve to it.
+EDITOR_SCRIPT="$SCRIPT_DIR/config_edit.py"
+[ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$SCRIPT_DIR/scripts/config_edit.py"
+[ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd -P)/config_edit.py"
+[ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd -P)/config_edit.py"
+python3 "$EDITOR_SCRIPT" add "$DEST/plugin" "$CFG"
 
 echo "truth installed: $DEST/plugin"

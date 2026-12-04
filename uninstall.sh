@@ -4,18 +4,11 @@ DEST="${TRUTH_HOME:-$HOME/.config/opencode/plugins/truth}"
 CFG="${OPENCODE_CONFIG:-$HOME/.config/opencode/opencode.json}"
 
 if [ -f "$CFG" ]; then
-  python3 - "$CFG" "$DEST/plugin" <<'PY'
-import json, os, sys
-path, dest = sys.argv[1], sys.argv[2]
-with open(path, encoding="utf-8") as f:
-    cfg = json.load(f)
-cfg["plugins"] = [p for p in cfg.get("plugins", []) if p != dest]
-tmp = path + ".tmp"
-with open(tmp, "w", encoding="utf-8") as f:
-    json.dump(cfg, f, indent=2, ensure_ascii=False)
-    f.write("\n")
-os.replace(tmp, path)
-PY
+  SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+  EDITOR_SCRIPT="$SCRIPT_DIR/config_edit.py"
+  [ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$SCRIPT_DIR/scripts/config_edit.py"
+  [ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd -P)/config_edit.py"
+  python3 "$EDITOR_SCRIPT" remove "$DEST/plugin" "$CFG" || true
 fi
 
 rm -rf "$DEST"

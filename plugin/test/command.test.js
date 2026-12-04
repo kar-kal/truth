@@ -19,7 +19,7 @@ test("a new case opens as unknown and the investigation prompt is a complete pro
   const rules = RULE_FILES.map((file) => escaped(join(RULES_DIR, file)))
   assert.match(prompt, new RegExp(`^1\\. Read the rulebook, ${rules[0]}, and the playbooks, ${rules[1]}\\.$`, "m"))
   // In order, one tool per step; classification comes before a playbook is chosen.
-  const order = ["truth_classify", "If a playbook fits", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth-skeptic or truth-advocate", "truth_verdict"]
+  const order = ["truth_classify", "If a playbook fits", "truth_hypothesis", "truth_evidence", "truth_falsify", "truth_replicate", "truth_verdict", "truth-skeptic or truth-advocate"]
   const positions = order.map((needle) => {
     const at = prompt.indexOf(needle)
     assert.ok(at >= 0, `the prompt should name ${needle}`)
@@ -28,9 +28,9 @@ test("a new case opens as unknown and the investigation prompt is a complete pro
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
   assert.match(prompt, /^4\. Record a testable hypothesis, an IF-THEN prediction and a read-only test design \(controls, uncertainty, alternative hypotheses\) with truth_hypothesis\.$/m)
   assert.match(prompt, /^7\. Verify by a second, independent path and record it with truth_replicate\.$/m)
-  assert.match(prompt, new RegExp(`^8\\. Have truth-skeptic or truth-advocate review the case: give it the case ID and the case file, ${escaped(h.deps.caseFile(caseId))}\\.$`, "m"))
-  assert.match(prompt, /^9\. Compare the evidence with the prediction and record the verdict with truth_verdict/m)
-  assert.match(prompt, /^10\. Report the verdict with its evidence refs and how to falsify it\. If the case calls for an external action, name it in the report; it is performed only through \/case act with the human's approval\.$/m)
+  assert.match(prompt, new RegExp(`^9\\. Have truth-skeptic or truth-advocate review the case: give it the case ID and the case file, ${escaped(h.deps.caseFile(caseId))}`, "m"))
+  assert.match(prompt, /^8\. Compare the evidence with the prediction and record the verdict with truth_verdict/m)
+  assert.match(prompt, /^10\. Report the verdict with its derived status, the evidence refs and how to falsify it\. If the case calls for an external action, name it in the report; it is performed only through \/case act with the human's approval\.$/m)
   assert.match(prompt, /^Style: professional substance, detective delivery\.$/m)
 })
 
@@ -42,6 +42,8 @@ test("/case verify re-opens a case and hands it to both reviewers", async (t) =>
   assert.match(prompt, new RegExp(`^REVERIFY CASE ${caseId}$`, "m"))
   assert.match(prompt, new RegExp(`^CASE FILE: ${escaped(h.deps.caseFile(caseId))}$`, "m"))
   assert.match(prompt, /^2\. Have truth-skeptic AND truth-advocate review the case: give each the case ID and the case file path\.$/m)
+  assert.match(prompt, /record one with truth_verdict first; the reviews then bind to it/)
+  assert.doesNotMatch(prompt, /after the reviews/)
   assert.match(prompt, /^Calibration is the human's; leave it unchanged\.$/m)
 })
 
@@ -103,4 +105,14 @@ test("/case rules answers with the rulebook instead of starting an investigation
   await h.run("rules")
   assert.match(h.synthetic.at(-1), /=== scoring\.md ===/)
   assert.deepEqual(h.prompts, [])
+})
+
+test("/case rereview on the shipped build points at the cut-over instead of opening a case", async (t) => {
+  const h = await makeHarness(t)
+  const before = h.prompts.length
+  await h.run("rereview case-20261204-abcde")
+  assert.match(h.synthetic.at(-1), /does not support it yet/)
+  assert.equal(h.prompts.length, before)
+  const state = await h.deps.load()
+  assert.equal(Object.keys(state.cases).length, 0)
 })

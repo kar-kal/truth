@@ -38,6 +38,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 ```text
 /case <任务描述>      自动收案、调查、裁决
 /case verify <caseID>  两个独立 reviewer 复审案件
+/case rereview <caseID> 豁免未核验条目、重置评议预算并重锚链（人工）
 /case act <caseID> <行动>  经人类同意后执行外部行动
 /case ledger          查看案件、分数、徽章
 /case rules           查看规则书与调查剧本
@@ -69,6 +70,8 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 | `casesDir` | `<位置目录>/.opencode/cases` | 案件档案目录；相对路径按位置目录解析，不按进程工作目录 |
 | `ledgerLimit` | `10` | `/case ledger` 列出的最近案件数 |
 | `approvalBytes` | `32` | 同意令牌的随机字节数（以十六进制显示） |
+| `commitBudgetMs` | `5000` | 提交前必须剩余的租期下限，不足先续租（AD-8） |
+| `pendingActionTtlMs` | `900000` | 待办外部行动的过期时间（AD-5） |
 
 拼错的选项名或越界的值会让插件在加载时报错，而不是被静默忽略。多个位置若把 `casesDir` 指到同一目录，它们各有一份账本和一把锁，只有案件文件放在一起；案件号生成时同时查账本与磁盘，不会覆盖别处的案卷。
 
@@ -82,7 +85,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。原 `verify.sh` 的字符串断言与各自替代测试的对应见 `scripts/MAPPING.md`
 - 测试：`plugin/test/*.test.js`——纯函数、命令语法、配置校验、锁、插件装配、用假 ctx 的注册契约、提示词 lint、仓库 lint、脚本库、安装脚本（`npm test --prefix plugin`）
 - CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，Node 22，`timeout-minutes: 10`）
-- 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再依次跑 7 个运行时场景。场景里的每次等待受墙钟上限 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，其中对 OpenCode CLI 的每次调用另有时限；脚本退出时删除自己创建的会话。除 smoke 之外的场景在脚本改为共享库版本后尚未重跑
+- 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再跑 A8 自检（`scripts/self-test.sh`），再依次跑 7 个运行时场景。场景里的每次等待受墙钟上限 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，其中对 OpenCode CLI 的每次调用另有时限；脚本退出时删除自己创建的会话。除 smoke 之外的场景在脚本改为共享库版本后尚未重跑
 - 运行时场景（都需要当前会话与模型，共用 `scripts/lib.sh`，轮询间隔 `TRUTH_POLL_S` 默认 5 秒）：`verify-model.sh`（一句话问题到达裁决）、`verify-meta.sh`（关于引擎自身的问题用运行时证据回答）、`verify-science.sh`（先分类再取证）、`verify-scientific.sh`（假设、预测、对照、复现、同行评议）、`verify-smoke.sh`（`/case` 端到端建案）、`verify-reverify.sh`（`/case verify` 写入两位 reviewer 的评议；默认复审最近一份已裁决案件，可用 `TRUTH_REVERIFY_CASE` 指定）、`verify-external.sh`（web 来源与 accessedAt）；另有不在全矩阵里的 `verify-architecture.sh`
 
 ## 工程化保障
@@ -99,6 +102,10 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 外部行动由 `/case act` 生成一次性 consent token；`truth_consent` 必须提供匹配的 token 与 action，否则拒绝。
 - 事件写入隔离在 `truth:events:*`，不写进账本；注册返回 disposable，cleanup 时释放。
 - streak 只在接受裁决且该案没有已批准的外部行动时 +1；Override 归零。
+
+## 实施状态
+
+重构计划（`REFACTOR-PLAN.md`）的实施已在 `main` 上分五个阶段落地（P1 `core/` 纯模块、P2 `adapters/` 锁与单文件案卷、P3 `registration/` 新装配、P4 迁移夹具、P5 验证与 CI），全部有契约测试并经 CI 验证；**它们尚未接线为默认引擎**——当前安装与运行的仍是上一代引擎，切换（P7）等 owner 确认。新引擎的关键差异：派生即门槛（无条数式降级）、内容键绑定评议、写入时来源核对、链头哈希检测越权改动、`/case rereview` 人工治愈路径。
 
 ## 规则只住一处
 

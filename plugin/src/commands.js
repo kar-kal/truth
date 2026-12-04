@@ -44,6 +44,10 @@ export async function registerCommand(ctx, deps, config) {
           return say(lines.join("\n"))
         }
 
+        if (parsed.kind === "rereview") {
+          return say("rereview arrives with the new engine cut-over; this installed build does not support it yet.")
+        }
+
         if (parsed.kind === "case-id") {
           const known = findCase(state, parsed.caseId)
           return say(known ? `Case ${parsed.caseId} exists. Use /case verify ${parsed.caseId}` : unknownCase(parsed.caseId))
@@ -60,7 +64,7 @@ export async function registerCommand(ctx, deps, config) {
             "1. Read the case file and its evidence.",
             `2. Have ${REVIEWER_IDS.join(" AND ")} review the case: give each the case ID and the case file path.`,
             "3. Compare their reviews with the existing verdict.",
-            "4. If they overturn it, record a CONTESTED verdict with truth_verdict and explain. If they support it, say so. If the case has no verdict yet, record one after the reviews.",
+            "4. If they overturn it, record a CONTESTED verdict with truth_verdict and explain. If they support it, say so. If the case has no verdict yet, record one with truth_verdict first; the reviews then bind to it.",
             "Calibration is the human's; leave it unchanged.",
           ].join("\n")
           return send(prompt)
@@ -132,9 +136,9 @@ export async function registerCommand(ctx, deps, config) {
           "5. Gather evidence with read-only tools and record each item with truth_evidence (source, ref, claim; accessedAt for external sources).",
           "6. Try to falsify the claim and record the attempt with truth_falsify.",
           "7. Verify by a second, independent path and record it with truth_replicate.",
-          `8. Have ${REVIEWER_IDS.join(" or ")} review the case: give it the case ID and the case file, ${caseFile}.`,
-          "9. Compare the evidence with the prediction and record the verdict with truth_verdict (claim, confidence, status, falsificationTest). If the evidence is inconclusive, revise the hypothesis and test again; then record the verdict the evidence supports.",
-          "10. Report the verdict with its evidence refs and how to falsify it. If the case calls for an external action, name it in the report; it is performed only through /case act with the human's approval.",
+          "8. Compare the evidence with the prediction and record the verdict with truth_verdict (claim, confidence, status, falsificationTest). If the evidence is inconclusive, revise the hypothesis and test again; then record the verdict the evidence supports.",
+          `9. Have ${REVIEWER_IDS.join(" or ")} review the case: give it the case ID and the case file, ${caseFile}. The review binds to the verdict recorded in step 8.`,
+          "10. Report the verdict with its derived status, the evidence refs and how to falsify it. If the case calls for an external action, name it in the report; it is performed only through /case act with the human's approval.",
           "Style: professional substance, detective delivery.",
         ].join("\n")
 
