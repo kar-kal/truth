@@ -77,7 +77,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 - ✅ `cases.js` 收敛为 `command()` 包装；七个方法只保留参数与领域校验。
 - ✅ `summaryOf` 从 `core/schema.js` 移到 `adapters/render.js`；core 只保留形状与 K。
 - ✅ 删除 schema 未使用导出；架构守卫增加“展示不得回到 core”。
-- ✅ 源码 2069 → 2055（-14）；测试 36/36；verify 待跑；CI 待推送。
+- ✅ 源码 2069 → 2055（-14）；测试 36/36；verify 全绿；CI run 47322601925。
 
 ## 风险与边界（如实披露）
 
