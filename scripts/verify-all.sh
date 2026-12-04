@@ -8,6 +8,10 @@ BASE="${TRUTH_BASE:-$(cd "$(dirname "$0")/.." && pwd -P)}"
 echo "== static and behavior tests =="
 "$BASE/scripts/verify.sh"
 
+echo
+echo "== A8 self-test of the runtime machinery =="
+"$BASE/scripts/self-test.sh"
+
 for scenario in model meta science scientific smoke reverify external; do
   echo
   echo "== runtime: $scenario =="
