@@ -85,7 +85,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 - 验证：`sh scripts/verify.sh`——每个模块与脚本的语法检查，加上全部测试；不需要会话或服务，CI 跑的就是它。原 `verify.sh` 的字符串断言与各自替代测试的对应见 `scripts/MAPPING.md`
 - 测试：`plugin/test/*.test.js`——纯函数、命令语法、配置校验、锁、插件装配、用假 ctx 的注册契约、提示词 lint、仓库 lint、脚本库、安装脚本（`npm test --prefix plugin`）
 - CI：`.github/workflows/verify.yml`（push/PR 运行 `scripts/verify.sh`，Node 22，`timeout-minutes: 10`）
-- 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再跑 A8 自检（`scripts/self-test.sh`），再依次跑 7 个运行时场景。场景里的每次等待受墙钟上限 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，其中对 OpenCode CLI 的每次调用另有时限；脚本退出时删除自己创建的会话。除 smoke 之外的场景在脚本改为共享库版本后尚未重跑
+- 全流程验证：`./scripts/verify-all.sh`——先跑 `verify.sh`，再跑 A8 自检（`scripts/self-test.sh`），再依次跑 7 个运行时场景。场景里的每次等待受墙钟上限 `TRUTH_TIMEOUT_S`（默认 300 秒）约束，其中对 OpenCode CLI 的每次调用另有时限；脚本退出时删除自己创建的会话。全矩阵已于 2026-12-04 在新引擎上跑通（model、meta、science、scientific、smoke、reverify、external 全部通过；reverify 场景先由人执行 `/case rereview` 清空按内容键计的评议预算）
 - 运行时场景（都需要当前会话与模型，共用 `scripts/lib.sh`，轮询间隔 `TRUTH_POLL_S` 默认 5 秒）：`verify-model.sh`（一句话问题到达裁决）、`verify-meta.sh`（关于引擎自身的问题用运行时证据回答）、`verify-science.sh`（先分类再取证）、`verify-scientific.sh`（假设、预测、对照、复现、同行评议）、`verify-smoke.sh`（`/case` 端到端建案）、`verify-reverify.sh`（`/case verify` 写入两位 reviewer 的评议；默认复审最近一份已裁决案件，可用 `TRUTH_REVERIFY_CASE` 指定）、`verify-external.sh`（web 来源与 accessedAt）；另有不在全矩阵里的 `verify-architecture.sh`
 
 ## 工程化保障
@@ -103,7 +103,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 ## 实施状态
 
-重构计划（`REFACTOR-PLAN.md`）的实施已全部落地并**完成切换**（P1 `core/`、P2 `adapters/`、P3 `registration/`、P4 迁移夹具、P5 验证与 CI、P6 文档与安装、P7 切换）：当前安装与运行的就是新引擎。运行时场景矩阵（`verify-all.sh`）是最后一项验收，需要时由 owner 执行。新引擎与上一代的关键差异：派生即门槛（无条数式降级）、内容键绑定评议、写入时来源核对、链头哈希检测越权改动、`/case rereview` 人工治愈路径。上一代引擎的旧案卷仍留在 `.opencode/cases/`，新引擎不读写它们；迁移（`adapters/migrate.js`）只在 owner 提出要求时执行。
+重构计划（`REFACTOR-PLAN.md`）的实施已全部落地并**完成切换**（P1 `core/`、P2 `adapters/`、P3 `registration/`、P4 迁移夹具、P5 验证与 CI、P6 文档与安装、P7 切换）：当前安装与运行的就是新引擎。运行时场景矩阵（`verify-all.sh`）已于 2026-12-04 在新引擎上全部通过。新引擎与上一代的关键差异：派生即门槛（无条数式降级）、内容键绑定评议、写入时来源核对、链头哈希检测越权改动、`/case rereview` 人工治愈路径。上一代引擎的旧案卷仍留在 `.opencode/cases/`，新引擎不读写它们；迁移（`adapters/migrate.js`）只在 owner 提出要求时执行。
 
 ## 规则只住一处
 
