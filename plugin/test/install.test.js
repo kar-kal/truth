@@ -143,3 +143,35 @@ test("uninstall removes the entry surgically and keeps the comment", async (t) =
   assert.ok(!raw.includes("/this/is/truth/plugin"))
   assert.equal(await readFile(config + ".truth-backup", "utf8"), original)
 })
+
+test("the documented stdin install (curl | sh) registers the plugin", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "truth-stdin-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const config = join(root, "config", "opencode.json")
+  const dest = join(root, "dest")
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url))
+  await run("sh", ["-c", 'sh -s < "$1"', "sh", installSh], {
+    env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: root, TRUTH_REPO: repoRoot, TRUTH_HOME: dest, OPENCODE_CONFIG: config },
+  })
+  const raw = await readFile(config, "utf8")
+  assert.ok(raw.includes(JSON.stringify(join(dest, "plugin"))), raw)
+  assert.equal(existsSync(join(dest, "scripts", "config_edit.py")), true)
+})
+
+test("the documented stdin uninstall removes the entry and keeps comments", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "truth-stdin-un-"))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const config = join(root, "config", "opencode.json")
+  const dest = join(root, "dest")
+  await mkdir(join(dest, "scripts"), { recursive: true })
+  await writeFile(join(dest, "scripts", "config_edit.py"), await readFile(fileURLToPath(new URL("../../scripts/config_edit.py", import.meta.url)), "utf8"))
+  const original = ['{', '  // my comments matter', '  "plugins": [', '    "' + join(dest, "plugin") + '",', '  ],', '}'].join("\n")
+  await mkdir(join(config, ".."), { recursive: true })
+  await writeFile(config, original)
+  await run("sh", ["-c", 'sh -s < "$1"', "sh", uninstallSh], {
+    env: { PATH: process.env.PATH, TMPDIR: process.env.TMPDIR, HOME: root, TRUTH_HOME: dest, OPENCODE_CONFIG: config },
+  })
+  const raw = await readFile(config, "utf8")
+  assert.match(raw, /my comments matter/)
+  assert.ok(!raw.includes(join(dest, "plugin")))
+})

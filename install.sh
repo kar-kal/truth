@@ -32,8 +32,11 @@ if [ -n "$REF" ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
-# config_edit.py sits next to the scripts; both invocation styles resolve to it.
-EDITOR_SCRIPT="$SCRIPT_DIR/config_edit.py"
+# Prefer the editor inside the freshly cloned repo: under the documented "curl ... | sh"
+# the script has no directory of its own ($0 is the shell), and the clone is the only
+# reliable source; a git-checkout invocation falls back to the script's own tree.
+EDITOR_SCRIPT="$DEST/scripts/config_edit.py"
+[ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$SCRIPT_DIR/config_edit.py"
 [ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$SCRIPT_DIR/scripts/config_edit.py"
 [ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd -P)/config_edit.py"
 [ -f "$EDITOR_SCRIPT" ] || EDITOR_SCRIPT="$(cd "$SCRIPT_DIR/.." && pwd -P)/config_edit.py"
