@@ -42,16 +42,22 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 ## 阶段与验收
 
 - **B0** 卸载 + 删除 + 封存（本文件 + `v1-archive` 标签）；✅ 完成即提交。
-- **B1 core（纯）**：schema / chain / journal / projection / policy / ledger / grammar / config / constants / roles + 单元测试。
-- **B2 adapters**：casestore（锁舞步、追加、锚定、legacy、孤儿回收）/ render / rules + 测试。
-- **B3 registration**：provenance / tools / commands（overrule 等）/ cases / presenter / agents / index + 假 ctx 契约测试。
-- **B4 安装与验证**：新 `install.sh` / `uninstall.sh`（stdin 安全）/ `scripts/config_edit.py` / `scripts/verify.sh` / CI + 安装测试。
-- **B5 运行时验收**：self-test + 重写的场景矩阵；已安装副本更新。
-- **B6 文档**：README 重写；`scoring.md` 条件更新（predictionOutcome、overrule、分层）。
+- **B1 core（纯）**：schema / chain / journal / projection / policy / ledger / grammar / config / constants / roles + 单元测试。✅
+- **B2 adapters**：casestore（锁舞步、追加、锚定、legacy、孤儿回收）/ render / rules + 测试。✅
+- **B3 registration**：provenance / tools / commands（overrule 等）/ cases / presenter / agents / index + 假 ctx 契约测试。✅
+- **B4 安装与验证**：新 `install.sh` / `uninstall.sh`（stdin 安全）/ `scripts/config_edit.py` / `scripts/verify.sh` / CI + 安装测试。✅
+- **B5 运行时验收**：self-test + 验收矩阵；已安装副本更新。✅
+  - 2026-12-04，OpenCode v2.4.4：插件加载（9 工具 / 2 reviewer / `/case`）；`case-20261204-75bf1a` 真实 reviewer 达到 `FOUND`；真实 `truth-advocate` partial challenge → `CONTESTED`；`/case overrule` → `FOUND` 且保留 R2；主模型调用 `truth_peer_review` 被拒。
+- **B6 文档**：README 重写；`scoring.md` 条件更新（predictionOutcome、overrule、分层）。✅
 
 ## 最终目的（验收标准）
 
-测试全绿；CI 绿；安装（文件方式与 `curl | sh` 方式）可用；运行时矩阵 7/7；已安装副本与仓库一致；README 如实描述 v2。
+- ✅ 测试全绿：27/27（unit + contract + adapters）。
+- ⏳ CI 绿：等待 v2 → main 推送后的 GitHub Actions。
+- ✅ 安装：文件方式、`curl | sh` 方式、卸载、重复安装幂等（`scripts/install-test.sh`）。
+- ✅ 运行时验收 7/7：注册加载；FOUND 主路径；reviewer 身份/K/复现；CONTESTED→overrule；主模型越权拒绝；安装/卸载；27 测试 + smoke。
+- ✅ 已安装副本已更新并与仓库逐文件一致（提交前复核）。
+- ✅ README / scoring 如实描述 v2 与边界。
 
 ## 风险与边界（如实披露）
 
