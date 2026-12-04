@@ -33,7 +33,7 @@
 
 - **AD-11** ✔ `/case` 语法：保留字只按自有属性匹配（`constructor`、`toString` 是普通任务词）；写对的保留字用错只打印用法、不开案；`open` 只有紧接另一个保留字时才是转义入口；空输入与裸案件号不开案。
 - **AD-6 的一半** ✔ reviewer 身份只能调用 `truth_peer_review`，其余 8 个写工具在工具层拒绝它（拒绝路径由一位 reviewer 在运行时验证过，记录在 `case-20261204-038ol`）。
-- **配置面** ✔ `plugin/src/config.js`：7 个运营参数，各有默认值与理由；其中 6 个数值参数有边界，`casesDir` 有类型检查。对象式配置在运行时验证过，但只验证了 `reviewerSteps` 一项。AD-4、AD-5 落地后增加两个参数：`pendingActionTtlMs`（默认 15 分钟，界〔1 分钟, 24 小时〕）与 `lock.commitBudgetMs`（默认 5 秒，界〔500 毫秒, 60 秒〕），运营参数 7→9。
+- **配置面** ✔ `plugin/src/config.js`：7 个运营参数，各有默认值与理由；其中 6 个数值参数有边界，`casesDir` 有类型检查。对象式配置在运行时验证过，但只验证了 `reviewerSteps` 一项。AD-4、AD-5、AD-8 落地后增加两个参数：`pendingActionTtlMs`（默认 15 分钟，界〔1 分钟, 24 小时〕）与 `lock.commitBudgetMs`（默认 5 秒，界〔500 毫秒, 60 秒〕），运营参数 7→9。
 - **AD-9 的大部分** ✔ `verify.sh` 的 43 条字符串断言已换成行为测试（`scripts/MAPPING.md`；其中 2 项环境检查有意未替代）；运行时场景脚本里对案件内容的断言按设计保留；脚本共用 `scripts/lib.sh`；CI 固定 Node 22、`timeout-minutes: 10`，自仓库公开起通过。
 - **仓库卫生** ✔ D4、D5、D7、D9 已执行；D1 以公开仓库解决。
 - **提示词** ◐ 会话指令、`/case` 提示、reviewer 提示与规则书不再互相复述；提示词里没有步骤预算的假设，也没有关于何时记录的劝告。`plugin/test/prompt-lint.test.js` 检查一张规则清单、跨来源的近似重复句和几类已知的废话措辞。清理案（`case-20261204-46nha`）第二轮复审后已裁决 FOUND（2026-12-04）。
@@ -49,7 +49,7 @@
 `core/`（纯：模型、策略、语法、提示词）← `adapters/`（锁、账本、平台封装、渲染）← `registration/`（工具、命令、agent、装配）。依赖只向内，由一条导入 lint 测试强制。
 
 ### AD-3 单一写路径 ◐
-所有写入经 `mutateCase(caseId, actor, mutation)`：加锁 → 读取 → 按角色鉴权 → 应用 → 校验不变量 → 原子写。命令里的首次建案也要走它（今天记录在锁内创建，只有案卷文件的写入在锁外）。
+所有写入经 `mutateCase(caseId, actor, mutation)`：加锁 → 读取 → 按角色鉴权 → 应用 → 校验不变量 → 原子写。命令里的首次建案也要走它（今天记录在锁内创建，只有案卷文件的写入在锁外）。变更模型是追加：触及既有条目的变更在校验一步整体拒绝，修改只能以新条目引用旧条目（AD-4）。
 
 ### AD-4 裁决门槛 ○
 **术语**
@@ -80,7 +80,7 @@
 
 **人工复审 `/case rereview <id>`**：把当前 K 的评议预算清零，把现有 unverified 与 legacy 条目标为 `waived`，并执行 AD-6 的**显式重锚**。它是各种卡住状态的唯一出口：unverified 条目、封顶的 partial challenge、预算耗尽、链头失配、无锚点。在 AD-5(a) 下只能由人发起。
 
-**单一来源**：`plugin/references/scoring.md` 的 FOUND 定义由本节改写后成为唯一来源；`truth_verdict` 的描述只说工具做什么。规则书的改动走 D10。
+**单一来源**：`plugin/references/scoring.md` 的 FOUND 定义由本节改写后成为唯一来源；`truth_verdict` 的描述只说工具做什么。对人的文档（README、PLAN.md）只保留指向它的指针，不复述 FOUND 条件（已随 v7 落地，A13 钉住）。规则书的改动走 D10。
 ### AD-5 人工闸门 ○
 - **计划正文只有一条默认流程**：`PLAN.md` §1 写明的同意流程（question → Yes/Edit/Cancel → tool action）与人工校准。它是模型中介的：人的 Yes 由代理转述进账本。默认流程下引擎**不声称**有硬性人工闸门；这类条目标记 `origin: "model-mediated"`，账本与派生状态如实显示。
 - **两种升级都以 D12 获批为前提**（D12：更改同意流程，属非加法变更）。D12 未获批时，无论探针结果如何，一律按默认流程执行。
@@ -88,12 +88,12 @@
   - **(b)** 否则，若 S1 表明 `ctx.permission.assert` 配合 evaluate hook 既能强制弹窗、又能读出“决定来自弹窗而不是来自规则”：以运行时权限弹窗作为确认；账本记录决定来源；来源不是弹窗的记录被拒绝。README 写明有本机 API 权限的代理可以伪造它。
 - **S7 要探测三条提交路径**：TUI 输入、HTTP API、插件 API `ctx.session.command`，并把它实际看到的字段全部记下来。
 - 意图记录（reject、edit）不触碰闸门状态，也不消耗待办行动。待办行动有过期时间（`pendingActionTtlMs`，进 `config.js`），并可由人工命令 `/case act cancel <id>` 清除。代理的 edit 使绑定旧行动文本的批准失效。
-- 批准 id 只是一个普通的、非机密的行动引用；不声称存在“仅人可见的展示面”（命令输出本来就是模型可见的）。
+- 批准 id 只是一个普通的、非机密的行动引用；不声称存在“仅人可见的展示面”（命令输出本来就是模型可见的）。本句只描述批准 id 的性质，不授权对默认流程令牌流的改动；那属 D12。
 - `verified` 由有效的校准派生，不再直接持久化。有效的校准指来源满足当前分支人工来源规则的校准条目；在 (a) 下由 `/case calibrate <id> accept|override [note]` 写入。记 approve 的人工命令是 `/case act approve <id> [note]`。
 
 ### AD-6 reviewer 的独立性 ◐
 - 从「防止」转为「可检测，检测到即不计入」：来源规则见 AD-4。
-- **链头哈希**：每次写入计算 H_n = sha256(H_{n−1} + 规范化的条目)，并把 {head, count} 按案件 id 存进 plugin storage（这是 storage 保留的唯一用途）。读取时从文件重算，共三种状态：**匹配**为常态；**失配**——账本显示「在写入路径之外被改动」，派生状态不得为 FOUND；**无记录**（storage 里没有该案的链头，含换域漂移后旧键成孤儿的情形）——账本显示「无先前锚点，需引导」，同样封顶 PROBABLE：无锚点不是篡改告警，但 FOUND 一律要人过手。两种卡住状态的唯一出口是 `/case rereview` 的**显式重锚**：打印旧头、从文件重算的新头与两者的逐条目差异，人确认后写入新的 {head, count} 和一条 `{origin: "command"}` 记录——语义是「人裁决了当前状态」，不是「篡改被洗白」，改动事实留在案卷里。storage 按平台的 project.id 分域：换域后旧记录成为孤儿、走无记录路径；A1 的预期结果相应为「账本完好，链头由人逐案重锚」。它只能发现文件被改而 storage 未被改的情况：T1 下没有可发现的改动，T2 下若 storage 也被改则发现不了（承诺见 §2）。链头三态各有一个测试（A2）。
+- **链头哈希**：创案时 H_0 = sha256(案件 id)，此后每次写入计算 H_n = sha256(H_{n−1} + 规范化的条目)，并把 {head, count} 按案件 id 存进 plugin storage（这是 storage 保留的唯一用途）。读取时从文件重算，共三种状态：**匹配**为常态；**失配**——账本显示「在写入路径之外被改动」，派生状态不得为 FOUND；**无记录**（storage 里没有该案的链头，含换域漂移后旧键成孤儿的情形）——账本显示「无先前锚点，需引导」，同样封顶 PROBABLE：无锚点不是篡改告警，但 FOUND 一律要人过手。两种卡住状态的唯一出口是 `/case rereview` 的**显式重锚**：打印旧头、从文件重算的新头与两者的逐条目差异（逐条目差异仅在旧头是重算链前缀时可计算，即追加型失配；非前缀失配——锚定区间内的就地改写或 storage 侧改动——无法恢复旧条目，此时重锚报告「锚定前缀不存在」、该案标记为需人工逐条核对），人确认后写入新的 {head, count} 和一条 `{origin: "command"}` 记录——语义是「人裁决了当前状态」，不是「篡改被洗白」，改动事实留在案卷里。storage 按平台的 project.id 分域：换域后旧记录成为孤儿、走无记录路径；A1 的预期结果相应为「账本完好，链头由人逐案重锚」。它只能发现文件被改而 storage 未被改的情况：T1 下没有可发现的改动，T2 下若 storage 也被改则发现不了（承诺见 §2）。链头三态各有一个测试（A2）。
 - S3 逐一列举 `Bun.write`、`machine.copy/move`、`automation.create` 在 Code Mode 下能否被拒绝；拒绝不了的由来源检测覆盖，不声称被阻止。
 - “只有账本模块写案件文件”只是对插件代码的 lint，不是运行时保证；A7 与 A3 不再把它当保证。
 - 评议预算：每个角色每个内容键 2 条（见 AD-4）；同一角色用完整评议取代自己的 partial 不占第二个名额；任何既未被取代也未被解除的 partial challenge 封顶 CONTESTED，直到人工 `/case rereview`。
@@ -132,7 +132,7 @@
 | --- | --- |
 | A1 | 两次会话之间 `project.id` 改变，账本仍然完整 |
 | A1b | 案件目录不可写（注入 EACCES、EROFS）时返回明确错误，没有静默丢失 |
-| A2 | AD-4 的每条规则各一个测试：K 的变化与不变（含等价账本得同 K 的规范化检查）、support 的绑定、challenge 的粘住与解除（含 partial 取代的四种组合与 K1→K2→K1）、解除跨回滚仍有效、复现字段的核验与 `confirmed/refuted`、unverified/legacy 条目的不计入与豁免、有效证据要求来源 verified（全 unverified 落 INSUFFICIENT）、八条条件各自的缺失及其组合、派生梯子的短路顺序、请求状态作为上界、降级留痕、条目不可变（就地改写被链头捕获）、链头三态（失配、无记录、换域） |
+| A2 | AD-4 的每条规则各一个测试：K 的变化与不变（含等价账本得同 K 的规范化检查）、support 的绑定、challenge 的粘住与解除（含 partial 取代的四种组合与 K1→K2→K1）、解除跨回滚仍有效、复现字段的核验与 `confirmed/refuted`、unverified/legacy 条目的不计入与豁免、有效证据要求来源 verified（全 unverified 落 INSUFFICIENT）、八条条件各自的缺失及其组合、派生梯子的短路顺序、请求状态作为上界、降级留痕、条目不可变（就地改写被链头捕获）、链头三态（失配、无记录、换域）、非前缀失配（锚定区间内就地改写）的重锚路径 |
 | A3 | reviewer 独立性：主模型与两位 reviewer 的每种组合；reviewer 调用其他写工具被拒；未核验的复现不满足 FOUND；评议预算按内容键计算与 `/case rereview` 清零；「裁决 → 评议 → 派生状态升为 FOUND」的完整流程；S6 失败时 fail closed |
 | A4 | 人工闸门，按 AD-5 的三个分支分别写：(a) 工具路径写不出 approve/accept；(b) 来源不是弹窗的记录被拒；(c) 默认流程下条目标 model-mediated 且不声称硬闸门 |
 | A5 | 历史与回滚：追加、恢复后重新评估、accept 的暂停与不自动恢复、archive/delete、解除（lift）跨回滚仍有效 |
@@ -140,10 +140,11 @@
 | A7 | 导入 lint，以及“只有账本模块写案件文件”的 lint（明确不是运行时保证） |
 | A7b | 读取时重绘视图：目录不可读时退化为内存渲染并加标记；被覆盖前的差异视图进入历史 |
 | A8 | 运行时脚本的自我测试：对卡住的命令会超时；清理自己创建的会话；跑完后 `git status --porcelain` 为空 |
-| A9 | 干净检出下 `scripts/verify.sh` 通过；按模块报告覆盖率（阈值待 D13） |
+| A9 | 干净检出下 `scripts/verify.sh` 通过；按模块报告覆盖率（无阈值，D13 已批） |
 | A10 | 迁移只用夹具：旧版案卷、旧版 storage 记录、events 键被排除、无文件的案件需要确认、legacy 条目的标记与豁免 |
 | A11 | ✔ 已完成：`plugin/test/grammar.test.js`、`command.test.js` |
 | A12 | ✔ 已完成：`plugin/test/install.test.js`；JSONC 容错待 AD-10 |
+| A13 | 对人文档不复述 FOUND：README 与 PLAN.md 各含指向 scoring.md 的指针句、不含八条条件的复述（仓库 lint） |
 
 ## 6. P0 探针
 
@@ -178,7 +179,7 @@ P0 探针 → P1 `core/` 与纯测试（含 AD-4 的 A2）→ P2 `adapters/`（�
 | D7 | 更新已安装副本 | ✔ 已执行，副本与 `main` 同步 |
 | D8 | 游戏化的范围 | ✔ **已批（2026-12-04）**：冻结在展示层，永不进入守卫/门槛/派生状态；D2 落地时从账本派生 |
 | D9 | 推送 | ✔ 已推送 |
-| D10 | 任何非加法的契约变更：`truth_falsify` 的 `outcome` 与 `resolves`、`truth_peer_review` 的 `reviewedKey` 与新字段 `replication`/`addresses` 及 `partial` 的输入声明、账本铸造的条目 id、`truth_calibrate` 失去 accept/override 与 `truth_consent` 失去 approve（仅 AD-5(a)）、`/case` 提示改为先裁决后评议（含 verify 提示的「还没有裁决就在评议后记一条」句）、规则书 FOUND 定义改写（有效证据含来源核验、派生短路顺序），以及因此不再成立的测试：`unit.test.js` 的 keeps FOUND、`tool-contract.test.js` 的降级消息、`lock.test.js` 的 ran===true、`prompt-lint.test.js` 的 1..10 钉序、`command.test.js` 的相应断言 | ✔ **已批（2026-12-04）**：逐项落地，各带钉住它的测试 |
+| D10 | 任何非加法的契约变更：`truth_falsify` 的 `outcome` 与 `resolves`、`truth_peer_review` 的 `reviewedKey` 与新字段 `replication`/`addresses` 及 `partial` 的输入声明、账本铸造的条目 id、`truth_calibrate` 失去 accept/override 与 `truth_consent` 失去 approve（仅 AD-5(a)；该分支下 `/case rereview`、`/case rollback`、`/case archive`、`/case delete` 亦仅人发起）、`/case` 提示改为先裁决后评议（含 verify 提示的「还没有裁决就在评议后记一条」句）、规则书 FOUND 定义改写（有效证据含来源核验、派生短路顺序）、对人文档（README/PLAN）的 FOUND 复述改指针（已随 v7 落地，A13 钉住），以及因此不再成立的测试：`unit.test.js` 的 keeps FOUND、`tool-contract.test.js` 的降级消息、`lock.test.js` 的 ran===true、`prompt-lint.test.js` 的 1..10 钉序、`command.test.js` 的相应断言 | ✔ **已批（2026-12-04）**：逐项落地，各带钉住它的测试 |
 | D11 | 引擎承诺哪种威胁模型：T1，还是尽力而为的 T2 | ✔ **已批（2026-12-04）：T2**（见 §2） |
 | D12 | 是否更改 `PLAN.md` §4 的同意流程（AD-5 升级的前提） | ✔ **已批（2026-12-04）**：维持默认；升级挂 S7 证据；行动引用对令牌流的改动归本决定管辖 |
 | D13 | 覆盖率阈值 | ✔ **已批（2026-12-04）**：不设 CI 门槛；D2 里程碑先量基线，数字到时再议 |
