@@ -105,7 +105,7 @@ gh api -H 'Accept: application/vnd.github.raw' repos/kar-kal/truth/contents/unin
 
 ## 实施状态
 
-重构计划（`REFACTOR-PLAN.md`）的实施已在 `main` 上分五个阶段落地（P1 `core/` 纯模块、P2 `adapters/` 锁与单文件案卷、P3 `registration/` 新装配、P4 迁移夹具、P5 验证与 CI），全部有契约测试并经 CI 验证；**它们尚未接线为默认引擎**——当前安装与运行的仍是上一代引擎，切换（P7）等 owner 确认。新引擎的关键差异：派生即门槛（无条数式降级）、内容键绑定评议、写入时来源核对、链头哈希检测越权改动、`/case rereview` 人工治愈路径。
+重构计划（`REFACTOR-PLAN.md`）的实施已全部落地并**完成切换**（P1 `core/`、P2 `adapters/`、P3 `registration/`、P4 迁移夹具、P5 验证与 CI、P6 文档与安装、P7 切换）：当前安装与运行的就是新引擎。运行时场景矩阵（`verify-all.sh`）是最后一项验收，需要时由 owner 执行。新引擎与上一代的关键差异：派生即门槛（无条数式降级）、内容键绑定评议、写入时来源核对、链头哈希检测越权改动、`/case rereview` 人工治愈路径。上一代引擎的旧案卷仍留在 `.opencode/cases/`，新引擎不读写它们；迁移（`adapters/migrate.js`）只在 owner 提出要求时执行。
 
 ## 规则只住一处
 
