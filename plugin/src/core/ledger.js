@@ -13,18 +13,23 @@ export function ledgerError(message) {
 }
 
 const PREFIX = { evidence: "E", falsify: "X", hypothesis: "H", verdict: "V", review: "R", command: "C", classification: "L", consent: "N", calibration: "T", replication: "P" }
+
+// The id prefixes are shared with the migration (A10), which mints ids for entries it
+// constructs from legacy records.
+export const ID_PREFIX = PREFIX
+
+export function mintId(entries, prefix) {
+  const max = entries.reduce((m, e) => String(e.id).startsWith(prefix) ? Math.max(m, Number.parseInt(String(e.id).slice(prefix.length), 10) || 0) : m, 0)
+  return prefix + (max + 1)
+}
+
+function mint(entries, kind) {
+  return mintId(entries, PREFIX[kind])
+}
 const CHECKS = ["verified", "unverified", "legacy"]
 
 const str = (v) => typeof v === "string" && v.trim().length > 0
 const at = (t) => t ?? new Date().toISOString()
-
-function mint(entries, kind) {
-  const prefix = PREFIX[kind]
-  const max = entries
-    .filter((e) => e.kind === kind)
-    .reduce((m, e) => Math.max(m, Number.parseInt(String(e.id).slice(1), 10) || 0), 0)
-  return prefix + (max + 1)
-}
 
 function append(entries, entry) {
   return [...entries, entry]

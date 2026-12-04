@@ -55,16 +55,18 @@ test("an expired lease is claimed through the dance; the new generation is custo
   await a.release().catch(() => {})
 })
 
-test("a renewed lease is not claimable at the original expiry; release then lets B in", async () => {
+test("a renewed lease is not claimable at the original expiry; release then lets B in", async (t) => {
   const p = lockPath("t5")
-  const a = await acquireAdvisory(p, { owner: "A", leaseMs: 60, waitMs: 1, pollMs: 5 })
-  await sleep(30)
-  await a.renew()
-  await sleep(35)
-  const early = await acquireAdvisory(p, { owner: "B", leaseMs: 500, waitMs: 1, pollMs: 5 })
+  let clock = 0
+  const a = await acquireAdvisory(p, { owner: "A", leaseMs: 60, waitMs: 0, pollMs: 5, now: () => clock })
+  clock = 30
+  await a.renew()                       // renewed until 90
+  clock = 65                            // past the original expiry (60), before the renewal (90)
+  const early = await acquireAdvisory(p, { owner: "B", leaseMs: 500, waitMs: 0, pollMs: 5, now: () => clock })
   assert.equal(early.busy, true)
   await a.release()
-  const b = await acquireAdvisory(p, { owner: "B", leaseMs: 500, waitMs: 300, pollMs: 10 })
+  clock = 95                            // past the renewed expiry too
+  const b = await acquireAdvisory(p, { owner: "B", leaseMs: 500, waitMs: 0, pollMs: 5, now: () => clock })
   assert.equal(b.busy, undefined)
   await b.release()
 })
