@@ -53,7 +53,7 @@ adapters/    : casestore（锁·目录·锚定·孤儿回收） · render · rul
 ## 最终目的（验收标准）
 
 - ✅ 测试全绿：27/27（unit + contract + adapters）。
-- ⏳ CI 绿：等待 v2 → main 推送后的 GitHub Actions。
+- ✅ CI 绿：v2 推送 run 47312266908（ubuntu-latest / Node 22）；main 合并后再跑一次。
 - ✅ 安装：文件方式、`curl | sh` 方式、卸载、重复安装幂等（`scripts/install-test.sh`）。
 - ✅ 运行时验收 7/7：注册加载；FOUND 主路径；reviewer 身份/K/复现；CONTESTED→overrule；主模型越权拒绝；安装/卸载；27 测试 + smoke。
 - ✅ 已安装副本已更新并与仓库逐文件一致（提交前复核）。
