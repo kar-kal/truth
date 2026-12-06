@@ -1,0 +1,10 @@
+// The engine's public surface.
+export * from "./core/chain.js"
+export * from "./core/journal.js"
+export * from "./core/schema.js"
+export * from "./core/projection.js"
+export * from "./core/policy.js"
+export * from "./core/ledger.js"
+export * from "./exec/checks.js"
+export * from "./exec/sandbox.js"
+export { caseStore, CaseError } from "./store/casestore.js"

@@ -1,0 +1,61 @@
+# truth
+
+A check-executing truth engine for coding sessions. The model proposes a claim and
+the checks that would decide it; the engine runs the checks, records the
+observations in an append-only hash-chained ledger, and derives the status from the
+observations alone. The model never writes a status or an observation.
+
+## Status ladder
+
+| Status | Meaning |
+| --- | --- |
+| `UNVERIFIED` | no claim, or at least one check has not been observed |
+| `PROBABLE` | every check was observed and met its expectation, but none was replicated |
+| `VERIFIED` | every check met its expectation and at least one was replicated with a matching output hash |
+| `CONTESTED` | an active peer-review challenge |
+| `REFUTED` | a check failed, or a counterexample check unexpectedly passed |
+
+A ledger that no longer matches its anchor is capped at `PROBABLE`.
+
+## Checks
+
+A claim carries a non-empty list of checks. Each check has an `id`, a `type`, and an
+optional `expect` (`pass`, the default, or `fail` for an adversarial check).
+
+| Type | Fields |
+| --- | --- |
+| `file-exists` | `path` |
+| `file-sha256` | `path`, `sha256` |
+| `file-contains` | `path`, `pattern` |
+| `command` | `command`, `expectedExit` (default 0) |
+| `http` | `url`, `expectedStatus` (default 200) |
+
+`command` checks are only executed by `truth run --allow-command`.
+
+## Quick start
+
+```sh
+truth init "does the install script keep other plugins?"
+truth claim <caseID> "install keeps the existing plugins entry" \
+  --check '{"id":"c1","type":"file-contains","path":"install.sh","pattern":"plugins"}'
+truth run <caseID>
+truth run <caseID>        # a second run replicates deterministic checks
+truth show <caseID>
+```
+
+## Design
+
+- The status is a pure function of the ledger: `derive(project(entries))`.
+- Every row hashes the previous row; the head is anchored outside the case file.
+- A claim's content digest binds reviews; changing the claim makes old reviews stale.
+- Human corrections (`waive`, `override`, `reanchor`) are appended commands with a
+  reason, never edits.
+- Observations are produced by the executor, not by the model.
+
+## Known limits
+
+- The anchor lives on the same machine; an attacker who rewrites both the ledger and
+  the anchor is not detected.
+- `command` checks run with the user's permissions; there is no OS sandbox in v1.
+- Replication is a second engine run, not a second environment.
+- Reviewer independence is institutional, not cognitive.

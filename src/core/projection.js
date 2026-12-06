@@ -1,0 +1,75 @@
+// The one read model. Every consumer (policy, CLI, reviews) reads this frozen view;
+// no second implementation may recompute "current" or "replicated".
+import { claimDigest } from "./schema.js"
+
+export function project(entries) {
+  const claims = []
+  const observations = []
+  const reviews = []
+  const commands = []
+  const byId = new Map()
+  const waivedIds = new Set()
+  const overriddenReviewIds = new Set()
+  let latestClaim = null
+
+  entries.forEach((entry) => {
+    if (entry?.id) byId.set(entry.id, entry)
+    switch (entry.kind) {
+      case "claim":
+        claims.push(entry)
+        latestClaim = entry
+        break
+      case "observation":
+        observations.push(entry)
+        break
+      case "review":
+        reviews.push(entry)
+        break
+      case "command":
+        commands.push(entry)
+        for (const id of entry.waivedIds ?? []) waivedIds.add(id)
+        if (entry.command === "override" && entry.reviewId) overriddenReviewIds.add(entry.reviewId)
+        break
+      default:
+        break
+    }
+  })
+
+  const currentDigest = latestClaim ? claimDigest(latestClaim) : null
+  const current = latestClaim ? observations.filter((entry) => entry.claimId === latestClaim.id) : []
+  const byCheck = new Map()
+  for (const entry of current) {
+    const list = byCheck.get(entry.checkId) ?? []
+    list.push(entry)
+    byCheck.set(entry.checkId, list)
+  }
+  const latestObs = (checkId) => {
+    const list = byCheck.get(checkId)
+    return list && list.length ? list[list.length - 1] : null
+  }
+  const runs = (checkId) => byCheck.get(checkId)?.length ?? 0
+
+  const replicatedChecks = []
+  for (const check of latestClaim?.checks ?? []) {
+    const list = byCheck.get(check.id) ?? []
+    if (list.length < 2) continue
+    const last = list[list.length - 1]
+    if (!last.ok || !last.outputSha256) continue
+    const matched = list.some((entry, index) => index > 0
+      && entry.ok && entry.outputSha256
+      && entry.outputSha256 === list[index - 1].outputSha256)
+    if (matched) replicatedChecks.push(check)
+  }
+
+  const activeChallenges = reviews.filter((review) => review.verdict === "challenge"
+    && review.claimDigest === currentDigest
+    && !overriddenReviewIds.has(review.id)
+    && !waivedIds.has(review.id))
+  const waivedChecks = (latestClaim?.checks ?? []).filter((check) => waivedIds.has(check.id))
+
+  return Object.freeze({
+    entries, claims, observations, reviews, commands, byId,
+    latestClaim, claimDigest: currentDigest, byCheck, latestObs, runs,
+    replicatedChecks, activeChallenges, waivedIds, overriddenReviewIds, waivedChecks,
+  })
+}

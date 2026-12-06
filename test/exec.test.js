@@ -1,0 +1,62 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { mkdtemp, writeFile, rm } from "node:fs/promises"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
+import { createHash } from "node:crypto"
+import { runCheck } from "../src/exec/checks.js"
+
+async function withDir(fn) {
+  const dir = await mkdtemp(join(tmpdir(), "truth-exec-"))
+  try {
+    return await fn(dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+test("file checks observe the filesystem", () => withDir(async (dir) => {
+  const content = "hello world\n"
+  await writeFile(join(dir, "a.txt"), content)
+  const hash = createHash("sha256").update(content).digest("hex")
+
+  const exists = await runCheck({ id: "c1", type: "file-exists", path: "a.txt", expect: "pass" }, { cwd: dir })
+  assert.equal(exists.ok, true)
+  assert.equal(exists.actual, "pass")
+
+  const missing = await runCheck({ id: "c2", type: "file-exists", path: "b.txt", expect: "pass" }, { cwd: dir })
+  assert.equal(missing.ok, false)
+
+  const sha = await runCheck({ id: "c3", type: "file-sha256", path: "a.txt", sha256: hash, expect: "pass" }, { cwd: dir })
+  assert.equal(sha.ok, true)
+
+  const wrongSha = await runCheck({ id: "c4", type: "file-sha256", path: "a.txt", sha256: "0".repeat(64), expect: "pass" }, { cwd: dir })
+  assert.equal(wrongSha.ok, false)
+
+  const contains = await runCheck({ id: "c5", type: "file-contains", path: "a.txt", pattern: "hello", expect: "pass" }, { cwd: dir })
+  assert.equal(contains.ok, true)
+
+  const absent = await runCheck({ id: "c6", type: "file-contains", path: "a.txt", pattern: "goodbye", expect: "pass" }, { cwd: dir })
+  assert.equal(absent.ok, false)
+}))
+
+test("a deterministic check hashes the same output on both runs", () => withDir(async (dir) => {
+  await writeFile(join(dir, "a.txt"), "stable")
+  const check = { id: "c1", type: "file-contains", path: "a.txt", pattern: "stable", expect: "pass" }
+  const first = await runCheck(check, { cwd: dir })
+  const second = await runCheck(check, { cwd: dir })
+  assert.equal(first.outputSha256, second.outputSha256)
+}))
+
+test("command checks observe the exit code, and a timeout kills the child", async () => {
+  const cwd = process.cwd()
+  const pass = await runCheck({ id: "c1", type: "command", command: "exit 0", expectedExit: 0, expect: "pass" }, { cwd })
+  assert.equal(pass.ok, true)
+
+  const fail = await runCheck({ id: "c2", type: "command", command: "exit 3", expectedExit: 0, expect: "pass" }, { cwd })
+  assert.equal(fail.ok, false)
+
+  const slow = await runCheck({ id: "c3", type: "command", command: "sleep 5", expectedExit: 0, expect: "pass", timeoutMs: 200 }, { cwd })
+  assert.equal(slow.ok, false)
+  assert.match(slow.detail, /timed out/)
+})
