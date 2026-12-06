@@ -28,8 +28,11 @@ export function derive(projection, { chainState = "match" } = {}) {
     } else if (projection.activeChallenges.length > 0) {
       status = "CONTESTED"
       reasons.push("active challenge(s): " + projection.activeChallenges.map((review) => review.id).join(", "))
-    } else if (projection.replicatedChecks.length > 0) {
+    } else if (projection.replicatedChecks.length > 0 && (!claim.session || projection.independentSupports.length > 0)) {
       status = "VERIFIED"
+    } else if (projection.replicatedChecks.length > 0) {
+      status = "PROBABLE"
+      reasons.push("an independent support review is required: the reviewer session must differ from the claim session")
     } else {
       status = "PROBABLE"
       reasons.push("no check was replicated: run the same checks again and compare the output hashes")

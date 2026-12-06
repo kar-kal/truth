@@ -77,8 +77,11 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   const first = await call("truth_run", { caseId })
   assert.match(first.content, /status: PROBABLE/)
   const second = await call("truth_run", { caseId })
-  assert.match(second.content, /status: VERIFIED/)
+  assert.match(second.content, /status: PROBABLE/)
+  assert.match(second.content, /independent support review/)
   const reviewer = { agent: REVIEWER_AGENT, sessionID: "ses_reviewer" }
+  const supported = await call("truth_review", { caseId, verdict: "support", note: "checked c1 against target.txt" }, reviewer)
+  assert.match(supported.content, /status: VERIFIED/)
   const challenged = await call("truth_review", { caseId, verdict: "challenge", note: "c1 only checks existence, not content" }, reviewer)
   assert.match(challenged.content, /status: CONTESTED/)
   const denied = await call("truth_run", { caseId }, reviewer)

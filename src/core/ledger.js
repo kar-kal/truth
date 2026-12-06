@@ -43,7 +43,7 @@ export function addClaim(entries, input, at) {
     if (seen.has(check.id)) throw new LedgerError("duplicate check id: " + check.id)
     seen.add(check.id)
   }
-  return [...entries, make(entries, "claim", at, { claim: input.claim, origin, checks })]
+  return [...entries, make(entries, "claim", at, { claim: input.claim, origin, checks, ...(nonEmpty(input.session) ? { session: input.session } : {}) })]
 }
 
 export function addObservation(entries, input, at) {
@@ -82,6 +82,7 @@ export function addReview(entries, input, at) {
     verdict: input.verdict,
     note: input.note,
     claimDigest: projection.claimDigest,
+    ...(nonEmpty(input.session) ? { session: input.session } : {}),
   })]
 }
 

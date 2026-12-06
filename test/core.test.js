@@ -140,3 +140,14 @@ test("command consent is bound to the claim digest", () => {
   entries = addClaim(entries, { claim: "changed", checks: [check()], origin: "human" }, at)
   assert.equal(project(entries).commandConsent, false)
 })
+
+test("a claim with a session needs an independent support review for VERIFIED", () => {
+  let entries = addClaim([], { claim: "with session", checks: [check()], origin: "model", session: "ses_a" }, at)
+  entries = observed(entries, true, "a".repeat(64))
+  entries = observed(entries, true, "a".repeat(64))
+  assert.equal(status(entries), "PROBABLE")
+  entries = addReview(entries, { reviewer: "skeptic", verdict: "support", note: "same session", session: "ses_a" }, at)
+  assert.equal(status(entries), "PROBABLE")
+  entries = addReview(entries, { reviewer: "skeptic", verdict: "support", note: "other session", session: "ses_b" }, at)
+  assert.equal(status(entries), "VERIFIED")
+})

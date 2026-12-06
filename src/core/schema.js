@@ -61,7 +61,7 @@ const ENTRY_SPECS = {
       origin: (value) => value === "model" || value === "human",
       checks: (value) => Array.isArray(value) && value.length > 0,
     },
-    optional: {},
+    optional: { session: nonEmpty },
   },
   observation: {
     required: {
@@ -85,7 +85,7 @@ const ENTRY_SPECS = {
       note: nonEmpty,
       claimDigest: isSha,
     },
-    optional: {},
+    optional: { session: nonEmpty },
   },
   command: {
     required: {

@@ -89,7 +89,7 @@ export async function registerTruth(ctx, options = {}) {
       execute: async (input, context) => {
         guard(context, "truth_claim")
         const loaded = await store.append(input.caseId, "opencode:claim", (entries) =>
-          addClaim(entries, { ...input, origin: "model" }, nowIso()))
+          addClaim(entries, { ...input, origin: "model", session: context?.sessionID }, nowIso()))
         const projection = project(loaded.entries)
         return reply(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
       },
@@ -150,7 +150,7 @@ export async function registerTruth(ctx, options = {}) {
         if (typeof reviewer !== "string" || reviewer.length === 0) throw new Error("a review needs a reviewer identity")
         if (reviewer !== REVIEWER_AGENT) throw new Error("only independent reviewer subagents may record peer review; got " + reviewer)
         const loaded = await store.append(input.caseId, "opencode:review", (entries) =>
-          addReview(entries, { caseId: input.caseId, verdict: input.verdict, note: input.note, reviewer }, nowIso()))
+          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID }, nowIso()))
         const projection = project(loaded.entries)
         return reply(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
       },

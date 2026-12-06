@@ -74,6 +74,8 @@ git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
 - Human corrections (`waive`, `override`, `reanchor`) are appended commands with a
   reason, never edits.
 - Observations are produced by the executor, not by the model.
+- A claim recorded with a session (the plugin always records one) needs an independent
+  support review for `VERIFIED`: the reviewer's session must differ from the claim's.
 
 ## OpenCode integration
 

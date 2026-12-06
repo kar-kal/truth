@@ -63,6 +63,12 @@ export function project(entries) {
 
   const consentDigests = new Set(commands.filter((entry) => entry.command === "consent" && entry.claimDigest).map((entry) => entry.claimDigest))
   const commandConsent = Boolean(currentDigest) && consentDigests.has(currentDigest)
+  const claimSession = latestClaim?.session ?? null
+  const currentReviews = reviews.filter((review) => review.claimDigest === currentDigest)
+  const independentSupports = currentReviews.filter((review) => review.verdict === "support"
+    && (claimSession === null || (review.session && review.session !== claimSession)))
+  const sameSessionSupports = currentReviews.filter((review) => review.verdict === "support"
+    && claimSession !== null && review.session === claimSession)
   const activeChallenges = reviews.filter((review) => review.verdict === "challenge"
     && review.claimDigest === currentDigest
     && !overriddenReviewIds.has(review.id)
@@ -73,6 +79,6 @@ export function project(entries) {
     entries, claims, observations, reviews, commands, byId,
     latestClaim, claimDigest: currentDigest, byCheck, latestObs, runs,
     replicatedChecks, activeChallenges, waivedIds, overriddenReviewIds, waivedChecks,
-    consentDigests, commandConsent,
+    consentDigests, commandConsent, claimSession, independentSupports, sameSessionSupports,
   })
 }

@@ -104,7 +104,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         if (checks.length === 0) throw new UsageError("claim needs at least one --check '<json>'")
         const origin = flags.human ? "human" : "model"
         const loaded = await store.append(caseId, "cli:claim", (entries) =>
-          addClaim(entries, { claim: words.join(" "), checks, origin }, nowIso()))
+          addClaim(entries, { claim: words.join(" "), checks, origin, session: flags.session }, nowIso()))
         const projection = project(loaded.entries)
         stdout(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
         return 0
@@ -161,7 +161,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           throw new UsageError("review needs --reviewer, --verdict and --note")
         }
         const loaded = await store.append(caseId, "cli:review", (entries) =>
-          addReview(entries, { reviewer: flags.reviewer, verdict: flags.verdict, note: flags.note }, nowIso()))
+          addReview(entries, { reviewer: flags.reviewer, verdict: flags.verdict, note: flags.note, session: flags.session }, nowIso()))
         const projection = project(loaded.entries)
         stdout(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
         return 0
