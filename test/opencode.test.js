@@ -83,6 +83,8 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(challenged.content, /status: CONTESTED/)
   const denied = await call("truth_run", { caseId }, reviewer)
   assert.match(denied.content, /Rejected: .*reviewer/)
+  const mainAgentReview = await call("truth_review", { caseId, verdict: "support", note: "checked c1" }, { agent: "build", sessionID: "ses_test" })
+  assert.match(mainAgentReview.content, /Rejected: only independent reviewer subagents/)
 }))
 
 test("command checks need allowCommand, and a review needs an identity", () => withPlugin(async ({ call }) => {
