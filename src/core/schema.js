@@ -95,6 +95,7 @@ const ENTRY_SPECS = {
     optional: {
       waivedIds: (value) => Array.isArray(value) && value.length > 0 && value.every(nonEmpty),
       reviewId: nonEmpty,
+      claimDigest: isSha,
     },
   },
 }
@@ -123,6 +124,8 @@ function validateCommand(entry) {
   if (entry.command === "override" && !entry.reviewId) throw new SchemaError("command override: missing reviewId")
   if (entry.command === "waive" && entry.reviewId) throw new SchemaError("command waive: reviewId is not allowed")
   if (entry.command === "override" && entry.waivedIds) throw new SchemaError("command override: waivedIds is not allowed")
+  if (entry.command === "consent" && !entry.claimDigest) throw new SchemaError("command consent: missing claimDigest")
+  if (entry.command !== "consent" && entry.claimDigest) throw new SchemaError("command " + entry.command + ": claimDigest is not allowed")
 }
 
 export function claimDigest(claim) {

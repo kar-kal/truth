@@ -98,6 +98,9 @@ export function addCommand(entries, input, at) {
       }
     }
   }
+  if (input.command === "consent" && !projection.latestClaim) {
+    throw new LedgerError("consent needs a claim to consent to")
+  }
   if (input.command === "override") {
     if (!nonEmpty(input.reviewId)) throw new LedgerError("override needs reviewId")
     const target = projection.byId.get(input.reviewId)
@@ -109,5 +112,6 @@ export function addCommand(entries, input, at) {
     reason: input.reason,
     ...(input.waivedIds ? { waivedIds: [...input.waivedIds] } : {}),
     ...(input.reviewId ? { reviewId: input.reviewId } : {}),
+    ...(input.command === "consent" ? { claimDigest: projection.claimDigest } : {}),
   })]
 }

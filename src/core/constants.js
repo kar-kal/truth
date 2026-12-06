@@ -8,7 +8,7 @@ export const CHECK_TYPES = Object.freeze(["file-exists", "file-sha256", "file-co
 export const CHECK_EXPECTATIONS = Object.freeze(["pass", "fail"])
 
 export const REVIEW_VERDICTS = Object.freeze(["support", "challenge"])
-export const COMMAND_NAMES = Object.freeze(["waive", "override", "reanchor"])
+export const COMMAND_NAMES = Object.freeze(["waive", "override", "reanchor", "consent"])
 
 export const ENTRY_PREFIX = Object.freeze({ claim: "C", observation: "O", review: "R", command: "K" })
 export const ENTRY_KINDS = Object.freeze(Object.keys(ENTRY_PREFIX))

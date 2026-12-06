@@ -17,6 +17,7 @@ const USAGE = [
   "truth review <caseID> --reviewer <name> --verdict support|challenge --note <text>",
   "truth show <caseID>",
   "truth list",
+  "truth consent <caseID> --reason <text>   (allows command checks on the current claim)",
   "truth waive <caseID> <checkID...> --reason <text>",
   "truth override <caseID> <reviewID> --reason <text>",
   "truth reanchor <caseID> --reason <text>",
@@ -123,6 +124,10 @@ export async function main(argv = process.argv.slice(2), io = {}) {
             stdout("skipped command check " + check.id + " (pass --allow-command to execute it)")
             continue
           }
+          if (check.type === "command" && !before.projection.commandConsent) {
+            stdout("skipped command check " + check.id + " (a human must consent: truth consent " + caseId + " --reason <text>)")
+            continue
+          }
           const result = await runCheck(check, { cwd, timeoutMs: check.timeoutMs })
           const blob = result.output ? await store.writeBlob(caseId, result.output) : null
           results.push({ check, result, blob })
@@ -208,6 +213,16 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           }
           stdout(line)
         }
+        return 0
+      }
+      case "consent": {
+        const [caseId] = rest
+        if (!caseId) throw new UsageError("consent needs <caseID>")
+        if (typeof flags.reason !== "string") throw new UsageError("consent needs --reason")
+        const loaded = await store.append(caseId, "cli:consent", (entries) =>
+          addCommand(entries, { command: "consent", reason: flags.reason }, nowIso()))
+        const projection = project(loaded.entries)
+        stdout(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
         return 0
       }
       case "waive": {

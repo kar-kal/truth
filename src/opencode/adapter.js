@@ -23,6 +23,7 @@ const CASE_HELP = [
   "/case show <caseID>       status, reasons, claim, checks, observations",
   "/case ledger [query]      list cases",
   "/case waive <caseID> <checkID...> --reason <text>",
+  "/case consent <caseID> --reason <text>   (allows command checks on the current claim)",
   "/case override <caseID> <reviewID> --reason <text>",
   "/case reanchor <caseID> --reason <text>",
 ].join("\n")
@@ -102,18 +103,22 @@ export async function registerTruth(ctx, options = {}) {
       }, ["caseId"]),
       execute: async (input, context) => {
         guard(context, "truth_run")
-        const { loaded } = await describe(input.caseId)
+        const { loaded, projection } = await describe(input.caseId)
         if (loaded.chain.state !== "match") throw new Error("the ledger does not match its anchor (" + loaded.chain.state + "); a human reanchor is required")
-        const claim = project(loaded.entries).latestClaim
+        const claim = projection.latestClaim
         if (!claim) throw new Error("the case has no claim; record one first")
         const outcomes = []
         for (const check of claim.checks) {
-          if (check.type === "command" && input.allowCommand !== true) continue
+          if (check.type === "command" && (input.allowCommand !== true || !projection.commandConsent)) continue
           const outcome = await runCheck(check, { cwd: directory, timeoutMs: check.timeoutMs, signal: context?.signal })
           const blob = outcome.output ? await store.writeBlob(input.caseId, outcome.output) : null
           outcomes.push({ check, outcome, blob })
         }
-        if (outcomes.length === 0) return reply("nothing was run: command checks need allowCommand: true")
+        if (outcomes.length === 0) {
+          return reply(projection.commandConsent
+            ? "nothing was run: command checks need allowCommand: true"
+            : "nothing was run: a human must consent first (/case consent " + input.caseId + " --reason <text>)")
+        }
         const next = await store.append(input.caseId, "opencode:run", (entries) => {
           let list = entries
           for (const { check, outcome, blob } of outcomes) {
@@ -128,8 +133,8 @@ export async function registerTruth(ctx, options = {}) {
           }
           return list
         })
-        const projection = project(next.entries)
-        return reply(renderCase(next, projection, derive(projection, { chainState: next.chain.state })))
+        const afterProjection = project(next.entries)
+        return reply(renderCase(next, afterProjection, derive(afterProjection, { chainState: next.chain.state })))
       },
     },
     {
@@ -257,7 +262,7 @@ export async function registerTruth(ctx, options = {}) {
               const { loaded, projection, result } = await describe(caseId)
               return await respond(invocation, renderCase(loaded, projection, result))
             }
-            if (verb === "waive" || verb === "override" || verb === "reanchor") {
+            if (verb === "waive" || verb === "override" || verb === "reanchor" || verb === "consent") {
               if (!reason) throw new Error(verb + " needs --reason <text>")
               const [caseId, ...targets] = beforeReason
               if (!caseId) throw new Error(verb + " needs a case id")
@@ -268,6 +273,8 @@ export async function registerTruth(ctx, options = {}) {
               } else if (verb === "override") {
                 if (!targets[0]) throw new Error("override needs a review id")
                 input = { command: "override", reviewId: targets[0], reason }
+              } else if (verb === "consent") {
+                input = { command: "consent", reason }
               } else {
                 input = { command: "reanchor", reason }
               }

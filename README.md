@@ -30,7 +30,9 @@ optional `expect` (`pass`, the default, or `fail` for an adversarial check).
 | `command` | `command`, `expectedExit` (default 0) |
 | `http` | `url`, `expectedStatus` (default 200) |
 
-`command` checks are only executed by `truth run --allow-command`.
+`command` checks are executed only after a human records a consent for the current
+claim (`truth consent <caseID> --reason <text>` or `/case consent ...`) *and* the run
+passes `--allow-command`. A new claim invalidates the consent.
 
 ## Install as an OpenCode plugin
 
@@ -44,11 +46,13 @@ also available as `truth/engine` and the CLI as the `truth` binary.
 ## Quick start (CLI)
 
 ```sh
-truth init "does the install script keep other plugins?"
-truth claim <caseID> "install keeps the existing plugins entry" \
-  --check '{"id":"c1","type":"file-contains","path":"install.sh","pattern":"plugins"}'
+truth init "is the package root the plugin entry?"
+truth claim <caseID> "the package root exports the plugin entry" \
+  --check '{"id":"c1","type":"file-contains","path":"package.json","pattern":"./src/opencode/plugin.js"}'
 truth run <caseID>
 truth run <caseID>        # a second run replicates deterministic checks
+truth consent <caseID> --reason "run the build"   # a human allows command checks
+truth run <caseID> --allow-command
 truth show <caseID>
 truth packet <caseID>     # what a blind reviewer may see
 truth doctor              # check every case file and anchor

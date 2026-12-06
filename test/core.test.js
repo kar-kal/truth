@@ -132,3 +132,11 @@ test("the journal round-trips and rejects another format", () => {
   assert.equal(parsed.entries.length, entries.length)
   assert.throws(() => parseJournal('{"truth":"v0","id":"x"}\n'), /legacy|unsupported/)
 })
+test("command consent is bound to the claim digest", () => {
+  let entries = claimed()
+  assert.equal(project(entries).commandConsent, false)
+  entries = addCommand(entries, { command: "consent", reason: "run the command check" }, at)
+  assert.equal(project(entries).commandConsent, true)
+  entries = addClaim(entries, { claim: "changed", checks: [check()], origin: "human" }, at)
+  assert.equal(project(entries).commandConsent, false)
+})

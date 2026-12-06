@@ -87,11 +87,14 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(mainAgentReview.content, /Rejected: only independent reviewer subagents/)
 }))
 
-test("command checks need allowCommand, and a review needs an identity", () => withPlugin(async ({ call }) => {
+test("command checks need allowCommand and a recorded consent, and a review needs an identity", () => withPlugin(async ({ call, commands }) => {
   const caseId = (await call("truth_case", { question: "exit 0" })).content
   await call("truth_claim", { caseId, claim: "exit 0 succeeds", checks: [{ id: "c1", type: "command", command: "exit 0" }] })
   const skipped = await call("truth_run", { caseId })
   assert.match(skipped.content, /nothing was run/)
+  const noConsent = await call("truth_run", { caseId, allowCommand: true })
+  assert.match(noConsent.content, /must consent first/)
+  await commands.get("case").execute({ sessionID: "ses_human", prompt: { text: "consent " + caseId + " --reason run the test" }, delivery: "queue" })
   const ran = await call("truth_run", { caseId, allowCommand: true })
   assert.match(ran.content, /status: PROBABLE/)
   const anonymous = await call("truth_review", { caseId, verdict: "support", note: "looks right" }, { sessionID: "ses_x" })

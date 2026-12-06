@@ -61,6 +61,8 @@ export function project(entries) {
     if (matched) replicatedChecks.push(check)
   }
 
+  const consentDigests = new Set(commands.filter((entry) => entry.command === "consent" && entry.claimDigest).map((entry) => entry.claimDigest))
+  const commandConsent = Boolean(currentDigest) && consentDigests.has(currentDigest)
   const activeChallenges = reviews.filter((review) => review.verdict === "challenge"
     && review.claimDigest === currentDigest
     && !overriddenReviewIds.has(review.id)
@@ -71,5 +73,6 @@ export function project(entries) {
     entries, claims, observations, reviews, commands, byId,
     latestClaim, claimDigest: currentDigest, byCheck, latestObs, runs,
     replicatedChecks, activeChallenges, waivedIds, overriddenReviewIds, waivedChecks,
+    consentDigests, commandConsent,
   })
 }
