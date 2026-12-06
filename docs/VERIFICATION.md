@@ -1,0 +1,47 @@
+# Verification
+
+What has been run against the real engine, and what it proves.
+
+## Local suite
+
+`node --test test/*.test.js` · 42 tests · core, executor, store (including concurrent
+appends and the git anchor), CLI, property invariants, red team, architecture guards.
+
+## Runtime acceptance
+
+OpenCode v2.4.5, plugin `github:kar-kal/truth` (loaded copy 87f34eb at the time),
+case `case-20261206-dfb5f1`, 2026-12-06.
+
+- Question: is the package root wired to the OpenCode plugin entry?
+- Claim: the package root exports the OpenCode plugin entry.
+- Checks: `c1` file-contains `package.json` `./src/opencode/plugin.js`; `c2` file-exists
+  `src/opencode/plugin.js`; `c3` file-exists a missing path with `expect: fail`
+  (negative control).
+
+| Step | Derived status |
+| --- | --- |
+| first `truth_run` | `PROBABLE` |
+| second `truth_run` (replication) | `VERIFIED` |
+| `truth-reviewer` subagent support review `R1` | `VERIFIED` |
+| CLI challenge `R2` | `CONTESTED` |
+| CLI `override R2` | `VERIFIED` |
+
+The chain stayed `match` (10 entries). The raw ledger is
+[`acceptance/case-20261206-dfb5f1.jsonl`](acceptance/case-20261206-dfb5f1.jsonl).
+`R2` is a CLI-recorded challenge used to exercise the human exit, not an independent
+reviewer's finding; its note says so.
+
+## Found during acceptance
+
+The adapter claimed "reviewer subagents only" but accepted any agent identity for
+`truth_review`. Fixed in `6901799` (`adapter: only reviewer subagents may record peer
+review`). The running copy was 87f34eb, so the fix applies after the next plugin reload.
+
+## Not verified
+
+- Reviewer independence beyond role and session; same-family blind spots remain.
+- Command checks run with the user's permissions; there is no OS sandbox.
+- Replication is a second engine run, not a second environment.
+- The anchor is local (sidecar file or git ref); a pushed ref is only as trustworthy
+  as the remote.
+- Multi-user concurrency beyond the per-case lock.
