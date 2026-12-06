@@ -39,13 +39,17 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
     await mkdir(casesDir, { recursive: true })
   }
 
+  // The lock is a directory whose meta.json is written before it is published, so a
+  // waiter never mistakes a half-created lock for a stale one.
   async function acquire(lockPath, owner) {
     const deadline = now() + lockOptions.waitMs
     while (true) {
+      const pending = lockPath + ".tmp-" + process.pid + "-" + randomBytes(4).toString("hex")
+      await mkdir(pending, { recursive: true })
+      const meta = { owner, pid: process.pid, leaseUntil: now() + lockOptions.leaseMs }
+      await writeFile(join(pending, "meta.json"), JSON.stringify(meta), { mode: 0o600 })
       try {
-        await mkdir(lockPath)
-        const meta = { owner, pid: process.pid, leaseUntil: now() + lockOptions.leaseMs }
-        await writeFile(join(lockPath, "meta.json"), JSON.stringify(meta), { mode: 0o600 })
+        await rename(pending, lockPath)
         let released = false
         return {
           release: async () => {
@@ -55,12 +59,20 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
           },
         }
       } catch (error) {
-        if (error?.code !== "EEXIST") throw error
-        let meta = null
+        await rm(pending, { recursive: true, force: true }).catch(() => {})
+        if (error?.code !== "EEXIST" && error?.code !== "ENOTEMPTY" && error?.code !== "EPERM") throw error
+        let holder = null
         try {
-          meta = JSON.parse(await readFile(join(lockPath, "meta.json"), "utf8"))
-        } catch { /* an unreadable lock is stale */ }
-        if (!meta || now() > (meta.leaseUntil ?? 0) + lockOptions.pollMs) {
+          holder = JSON.parse(await readFile(join(lockPath, "meta.json"), "utf8"))
+        } catch { /* fall back to the directory age */ }
+        let age = 0
+        try {
+          age = now() - (await stat(lockPath)).mtimeMs
+        } catch { age = Infinity }
+        const stale = holder
+          ? now() > (holder.leaseUntil ?? 0) + lockOptions.pollMs
+          : age > lockOptions.leaseMs
+        if (stale) {
           await rm(lockPath, { recursive: true, force: true }).catch(() => {})
           continue
         }

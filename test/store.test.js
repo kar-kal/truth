@@ -34,13 +34,11 @@ test("a case persists: create, append, reload from disk", () => withStore(async 
 
 test("concurrent appends serialize under the per-case lock", () => withStore(async (store) => {
   const { id } = await store.create("concurrent")
-  await Promise.all([
-    store.append(id, "a", makeClaim("one")),
-    store.append(id, "b", makeClaim("two")),
-  ])
+  await Promise.all([1, 2, 3, 4, 5].map((n) => store.append(id, "writer-" + n, makeClaim("claim " + n))))
   const loaded = await store.read(id)
-  assert.equal(loaded.entries.length, 2)
+  assert.equal(loaded.entries.length, 5)
   assert.equal(loaded.chain.ok, true)
+  assert.equal(loaded.chain.state, "match")
 }))
 
 test("an edited ledger is broken and cannot be appended to", () => withStore(async (store) => {

@@ -23,7 +23,16 @@ test("the status has one computation point", async () => {
 test("observations are produced by the executor and written only by the CLI run path", async () => {
   const files = await sources()
   const writers = Object.entries(files).filter(([, text]) => text.includes("addObservation("))
-  assert.deepEqual(writers.map(([name]) => name).sort(), ["cli/main.js", "core/ledger.js"])
+  assert.deepEqual(writers.map(([name]) => name).sort(), ["cli/main.js", "core/ledger.js", "opencode/adapter.js"])
+})
+
+test("the platform adapter stays SDK-free and presentation has one home", async () => {
+  const files = await sources()
+  assert.ok(files["opencode/adapter.js"])
+  assert.doesNotMatch(files["opencode/adapter.js"], /from "@opencode\/plugin"/)
+  assert.match(files["opencode/plugin.js"], /from "@opencode\/plugin"/)
+  const renderers = Object.entries(files).filter(([, text]) => text.includes("export function renderCase"))
+  assert.deepEqual(renderers.map(([name]) => name), ["render/case.js"])
 })
 
 test("dependencies point inward", async () => {

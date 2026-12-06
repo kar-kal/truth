@@ -62,6 +62,12 @@ git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
   reason, never edits.
 - Observations are produced by the executor, not by the model.
 
+## OpenCode integration
+
+`src/opencode/adapter.js` registers the `truth_*` tools and the `truth-reviewer`
+subagent through an OpenCode V2 plugin context. It is SDK-free, so it is tested
+with a fake context; `src/opencode/plugin.js` is the `@opencode/plugin` entry.
+
 ## Known limits
 
 - The anchor lives on the same machine; an attacker who rewrites both the ledger and
