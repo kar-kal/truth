@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { caseStore, gitHeadStore } from "../store/casestore.js"
 import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
-import { addClaim, addObservation, addReview } from "../core/ledger.js"
+import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
 import { renderCase } from "../render/case.js"
 
@@ -17,6 +17,29 @@ const REVIEWER_PROMPT = [
   "Record exactly one review with truth_review, bound to the current claim: verdict support or challenge, and a note naming what you checked.",
   "You may not record evidence or change the ledger; only the engine writes observations.",
 ].join("\n")
+
+const CASE_HELP = [
+  "/case <question>          open a case and start the investigation",
+  "/case show <caseID>       status, reasons, claim, checks, observations",
+  "/case ledger [query]      list cases",
+  "/case waive <caseID> <checkID...> --reason <text>",
+  "/case override <caseID> <reviewID> --reason <text>",
+  "/case reanchor <caseID> --reason <text>",
+].join("\n")
+
+function investigationPrompt(caseId, question) {
+  return [
+    "A truth case was opened: " + caseId,
+    "question: " + question,
+    "",
+    "Investigate it with the truth tools:",
+    "1. truth_claim: state the claim and the checks that would decide it (file-exists, file-sha256, file-contains, command, http; expect: \"fail\" for a counterexample check).",
+    "2. truth_run: the engine executes the checks and records the observations.",
+    "3. For a consequential claim, run the checks again to replicate them, and ask the truth-reviewer subagent to review the case.",
+    "4. truth_show: report the derived status and its reasons.",
+    "Never state a status yourself: the ledger derives it.",
+  ].join("\n")
+}
 
 const nowIso = () => new Date().toISOString()
 const reply = (content) => ({ content })
@@ -86,7 +109,7 @@ export async function registerTruth(ctx, options = {}) {
         const outcomes = []
         for (const check of claim.checks) {
           if (check.type === "command" && input.allowCommand !== true) continue
-          const outcome = await runCheck(check, { cwd: directory, timeoutMs: check.timeoutMs })
+          const outcome = await runCheck(check, { cwd: directory, timeoutMs: check.timeoutMs, signal: context?.signal })
           const blob = outcome.output ? await store.writeBlob(input.caseId, outcome.output) : null
           outcomes.push({ check, outcome, blob })
         }
@@ -188,8 +211,82 @@ export async function registerTruth(ctx, options = {}) {
     })
   }
 
+  const respond = async (invocation, message) => {
+    await ctx.session.prompt({ ...invocation.prompt, sessionID: invocation.sessionID, text: message, delivery: invocation.delivery })
+  }
+
+  const listCases = async (query = "") => {
+    const ids = (await store.listCaseIds()).slice().reverse()
+    const lines = []
+    for (const id of ids) {
+      if (lines.length >= 20) break
+      try {
+        const { loaded, projection, result } = await describe(id)
+        const haystack = (loaded.header.question + " " + (projection.latestClaim?.claim ?? "")).toLowerCase()
+        if (query && !haystack.includes(query.toLowerCase())) continue
+        lines.push(id + " · " + result.status + " · " + loaded.header.question)
+      } catch {
+        lines.push(id + " · UNREADABLE")
+      }
+    }
+    return lines.length ? lines.join("\n") : "no cases"
+  }
+
+  // The /case command: a human entry point. The waive/override/reanchor verbs are the
+  // human's decision, so the command itself is the consent; every one is appended with
+  // its reason and nothing is edited.
+  let commandRegistration = null
+  if (ctx.command?.transform) {
+    commandRegistration = await ctx.command.transform((editor) => {
+      editor.add({
+        name: "case",
+        description: "Open or inspect a truth case: /case <question> · show <id> · ledger [query] · waive · override · reanchor",
+        execute: async (invocation) => {
+          const text = String(invocation.prompt?.text ?? "").trim()
+          const [verb, ...tokens] = text.split(/\s+/)
+          const reasonIndex = tokens.indexOf("--reason")
+          const reason = reasonIndex === -1 ? null : tokens.slice(reasonIndex + 1).join(" ").trim()
+          const beforeReason = reasonIndex === -1 ? tokens : tokens.slice(0, reasonIndex)
+          try {
+            if (!text || verb === "help" || verb === "rules") return await respond(invocation, CASE_HELP)
+            if (verb === "ledger") return await respond(invocation, await listCases(tokens.join(" ")))
+            if (verb === "show") {
+              const [caseId] = beforeReason
+              if (!caseId) throw new Error("show needs a case id")
+              const { loaded, projection, result } = await describe(caseId)
+              return await respond(invocation, renderCase(loaded, projection, result))
+            }
+            if (verb === "waive" || verb === "override" || verb === "reanchor") {
+              if (!reason) throw new Error(verb + " needs --reason <text>")
+              const [caseId, ...targets] = beforeReason
+              if (!caseId) throw new Error(verb + " needs a case id")
+              let input
+              if (verb === "waive") {
+                if (targets.length === 0) throw new Error("waive needs at least one check id")
+                input = { command: "waive", waivedIds: targets, reason }
+              } else if (verb === "override") {
+                if (!targets[0]) throw new Error("override needs a review id")
+                input = { command: "override", reviewId: targets[0], reason }
+              } else {
+                input = { command: "reanchor", reason }
+              }
+              const loaded = await store.append(caseId, "opencode:" + verb, (entries) => addCommand(entries, input, nowIso()), { allowMismatch: verb === "reanchor" })
+              const projection = project(loaded.entries)
+              return await respond(invocation, renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
+            }
+            const opened = await store.create(text)
+            return await respond(invocation, investigationPrompt(opened.id, text))
+          } catch (error) {
+            return await respond(invocation, "truth: " + error.message)
+          }
+        },
+      })
+    })
+  }
+
   return async () => {
     await toolRegistration?.dispose?.()
     await agentRegistration?.dispose?.()
+    await commandRegistration?.dispose?.()
   }
 }

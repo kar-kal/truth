@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
 import { runCheck } from "../src/exec/checks.js"
+import { runCommand } from "../src/exec/sandbox.js"
 
 async function withDir(fn) {
   const dir = await mkdtemp(join(tmpdir(), "truth-exec-"))
@@ -59,4 +60,12 @@ test("command checks observe the exit code, and a timeout kills the child", asyn
   const slow = await runCheck({ id: "c3", type: "command", command: "sleep 5", expectedExit: 0, expect: "pass", timeoutMs: 200 }, { cwd })
   assert.equal(slow.ok, false)
   assert.match(slow.detail, /timed out/)
+})
+test("an aborted signal kills a running command", async () => {
+  const controller = new AbortController()
+  const started = Date.now()
+  setTimeout(() => controller.abort(), 100)
+  const result = await runCommand({ command: "sleep 5", cwd: process.cwd(), signal: controller.signal })
+  assert.equal(result.aborted, true)
+  assert.ok(Date.now() - started < 2000)
 })

@@ -11,24 +11,33 @@ export function cleanEnv(env = process.env) {
   return out
 }
 
-export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env }) {
+export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env, signal }) {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ exitCode: null, signal: null, output: "", timedOut: false, aborted: true })
+      return
+    }
     let output = ""
     let timedOut = false
+    let aborted = false
     const child = spawn("sh", ["-c", command], { cwd, env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"] })
+    const onAbort = () => {
+      aborted = true
+      child.kill("SIGKILL")
+    }
+    signal?.addEventListener("abort", onAbort, { once: true })
     const timer = setTimeout(() => {
       timedOut = true
       child.kill("SIGKILL")
     }, timeoutMs)
+    const finish = (result) => {
+      clearTimeout(timer)
+      signal?.removeEventListener("abort", onAbort)
+      resolve(result)
+    }
     child.stdout.on("data", (chunk) => { output += chunk })
     child.stderr.on("data", (chunk) => { output += chunk })
-    child.on("error", (error) => {
-      clearTimeout(timer)
-      resolve({ exitCode: null, signal: null, output: output + String(error), timedOut })
-    })
-    child.on("close", (exitCode, signal) => {
-      clearTimeout(timer)
-      resolve({ exitCode, signal, output, timedOut })
-    })
+    child.on("error", (error) => finish({ exitCode: null, signal: null, output: output + String(error), timedOut, aborted }))
+    child.on("close", (exitCode, sig) => finish({ exitCode, signal: sig, output, timedOut, aborted }))
   })
 }

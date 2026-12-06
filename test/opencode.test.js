@@ -8,6 +8,8 @@ import { registerTruth, REVIEWER_AGENT } from "../src/opencode/adapter.js"
 function fakeContext(dir) {
   const tools = new Map()
   const agents = new Map()
+  const commands = new Map()
+  const prompts = []
   const ctx = {
     location: { directory: dir },
     tool: {
@@ -31,19 +33,28 @@ function fakeContext(dir) {
         return { dispose: async () => {} }
       },
     },
+    command: {
+      transform: async (callback) => {
+        callback({ add: (definition) => commands.set(definition.name, definition) })
+        return { dispose: async () => {} }
+      },
+    },
+    session: {
+      prompt: async (input) => { prompts.push(input) },
+    },
   }
-  return { ctx, tools, agents }
+  return { ctx, tools, agents, commands, prompts }
 }
 
 async function withPlugin(fn) {
   const dir = await mkdtemp(join(tmpdir(), "truth-plugin-"))
   try {
     await writeFile(join(dir, "target.txt"), "content")
-    const { ctx, tools, agents } = fakeContext(dir)
+    const { ctx, tools, agents, commands, prompts } = fakeContext(dir)
     const dispose = await registerTruth(ctx)
     try {
       return await fn({
-        dir, tools, agents,
+        dir, tools, agents, commands, prompts,
         call: (name, input, context = { agent: "build", sessionID: "ses_test" }) => tools.get(name).execute(input, context),
       })
     } finally {
@@ -85,4 +96,21 @@ test("command checks need allowCommand, and a review needs an identity", () => w
   assert.match(anonymous.content, /Rejected: a review needs a reviewer identity/)
   const listed = await call("truth_list", {})
   assert.match(listed.content, new RegExp(caseId))
+}))
+test("the /case command opens a case, shows it and records a human waiver", () => withPlugin(async ({ call, commands, prompts }) => {
+  const command = commands.get("case")
+  assert.ok(command)
+  const invoke = (text) => command.execute({ sessionID: "ses_human", prompt: { text }, delivery: "queue" })
+  await invoke("does target.txt exist?")
+  assert.match(prompts.at(-1).text, /A truth case was opened: /)
+  const caseId = prompts.at(-1).text.match(/A truth case was opened: (case-\S+)/)[1]
+  await call("truth_claim", { caseId, claim: "target.txt exists", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
+  await invoke("show " + caseId)
+  assert.match(prompts.at(-1).text, /status: UNVERIFIED/)
+  await invoke("waive " + caseId + " c1 --reason the check is not relevant")
+  assert.match(prompts.at(-1).text, /waived check\(s\) ignored: c1/)
+  await invoke("ledger")
+  assert.match(prompts.at(-1).text, new RegExp(caseId))
+  await invoke("override " + caseId + " R9 --reason x")
+  assert.match(prompts.at(-1).text, /truth: override target is not a review/)
 }))

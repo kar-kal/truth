@@ -68,6 +68,16 @@ git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
 subagent through an OpenCode V2 plugin context. It is SDK-free, so it is tested
 with a fake context; `src/opencode/plugin.js` is the `@opencode/plugin` entry.
 
+The plugin also registers a `/case` command:
+
+- `/case <question>` opens a case and sends the investigation procedure;
+- `/case show <id>` and `/case ledger [query]` inspect cases;
+- `/case waive <id> <check...> --reason <text>`, `/case override <id> <review> --reason <text>`
+  and `/case reanchor <id> --reason <text>` are the human exits, appended with their reason.
+
+Tool runs receive the session's abort signal, so stopping a session kills a running
+command check.
+
 ## Known limits
 
 - The anchor lives on the same machine; an attacker who rewrites both the ledger and

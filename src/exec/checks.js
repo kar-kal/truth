@@ -9,7 +9,7 @@ import { runCommand } from "./sandbox.js"
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex")
 const resolve = (cwd, path) => (isAbsolute(path) ? path : join(cwd, path))
 
-export async function runCheck(check, { cwd, timeoutMs = 30_000 } = {}) {
+export async function runCheck(check, { cwd, timeoutMs = 30_000, signal } = {}) {
   const started = Date.now()
   let actual = "fail"
   let detail = ""
@@ -54,16 +54,23 @@ export async function runCheck(check, { cwd, timeoutMs = 30_000 } = {}) {
       break
     }
     case "command": {
-      const result = await runCommand({ command: check.command, cwd, timeoutMs: check.timeoutMs ?? timeoutMs })
+      const result = await runCommand({ command: check.command, cwd, timeoutMs: check.timeoutMs ?? timeoutMs, signal })
       output = result.output
-      actual = !result.timedOut && result.exitCode === check.expectedExit ? "pass" : "fail"
-      detail = "exit " + result.exitCode + (result.timedOut ? " (timed out)" : "") + ", expected " + check.expectedExit
+      actual = !result.timedOut && !result.aborted && result.exitCode === check.expectedExit ? "pass" : "fail"
+      detail = "exit " + result.exitCode + (result.timedOut ? " (timed out)" : "") + (result.aborted ? " (aborted)" : "") + ", expected " + check.expectedExit
       outputSha256 = digest({ type: check.type, command: check.command, exitCode: result.exitCode, output: sha256(Buffer.from(result.output)) })
       break
     }
     case "http": {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(new Error("timeout")), check.timeoutMs ?? timeoutMs)
+      const onAbort = () => controller.abort(signal?.reason)
+      if (signal) {
+        if (signal.aborted) controller.abort(signal.reason)
+        else signal.addEventListener("abort", onAbort, { once: true })
+      }
       try {
-        const response = await fetch(check.url, { signal: AbortSignal.timeout(check.timeoutMs ?? timeoutMs) })
+        const response = await fetch(check.url, { signal: controller.signal })
         const body = Buffer.from(await response.arrayBuffer())
         output = body.toString("utf8")
         actual = response.status === check.expectedStatus ? "pass" : "fail"
@@ -72,6 +79,9 @@ export async function runCheck(check, { cwd, timeoutMs = 30_000 } = {}) {
       } catch (error) {
         detail = "request failed: " + error.message
         outputSha256 = digest({ type: check.type, url: check.url, error: String(error.message) })
+      } finally {
+        clearTimeout(timer)
+        signal?.removeEventListener("abort", onAbort)
       }
       break
     }
