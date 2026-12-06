@@ -213,6 +213,7 @@ export async function registerTruth(ctx, options = {}) {
       editor.update(REVIEWER_AGENT, (agent) => {
         agent.description = "Independent reviewer for truth cases: reads a case, checks its evidence and records one review bound to the current claim."
         agent.mode = "subagent"
+        agent.hidden = true
         agent.system = REVIEWER_PROMPT
       })
     })

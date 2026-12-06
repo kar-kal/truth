@@ -69,6 +69,7 @@ async function withPlugin(fn) {
 test("the adapter registers the tools and the reviewer agent", () => withPlugin(async ({ tools, agents }) => {
   assert.deepEqual([...tools.keys()].sort(), ["truth_case", "truth_claim", "truth_list", "truth_review", "truth_run", "truth_show"])
   assert.equal(agents.get(REVIEWER_AGENT).mode, "subagent")
+  assert.equal(agents.get(REVIEWER_AGENT).hidden, true)
   assert.match(agents.get(REVIEWER_AGENT).system, /only the engine writes observations/)
 }))
 
