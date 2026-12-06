@@ -10,12 +10,12 @@ observations alone. The model never writes a status or an observation.
 | Status | Meaning |
 | --- | --- |
 | `UNVERIFIED` | no claim, or at least one check has not been observed |
-| `PROBABLE` | every check was observed and met its expectation, but none was replicated |
-| `VERIFIED` | every check met its expectation and at least one was replicated with a matching output hash |
+| `PROBABLE` | every check passed, but a condition for `VERIFIED` is missing (no replication, or no independent support review) |
+| `VERIFIED` | every check passed, at least one was replicated with a matching output hash, and (when the claim declares a session) an independent support review exists |
 | `CONTESTED` | an active peer-review challenge |
 | `REFUTED` | a check failed, or a counterexample check unexpectedly passed |
 
-A ledger that no longer matches its anchor is capped at `PROBABLE`.
+A ledger that no longer matches its anchor cannot reach `VERIFIED`: it is capped at `PROBABLE`.
 
 ## Checks
 
@@ -87,8 +87,9 @@ The plugin also registers a `/case` command:
 
 - `/case <question>` opens a case and sends the investigation procedure;
 - `/case show <id>` and `/case ledger [query]` inspect cases;
-- `/case waive <id> <check...> --reason <text>`, `/case override <id> <review> --reason <text>`
-  and `/case reanchor <id> --reason <text>` are the human exits, appended with their reason.
+- `/case waive <id> <check...> --reason <text>`, `/case override <id> <review> --reason <text>`,
+  `/case reanchor <id> --reason <text>` and `/case consent <id> --reason <text>` are the human
+  decisions, appended with their reason.
 
 Tool runs receive the session's abort signal, so stopping a session kills a running
 command check.
@@ -100,3 +101,4 @@ command check.
 - `command` checks run with the user's permissions; there is no OS sandbox in v1.
 - Replication is a second engine run, not a second environment.
 - Reviewer independence is institutional, not cognitive.
+- Multi-user concurrency is only covered by the per-case lock.
