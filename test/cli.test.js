@@ -8,16 +8,20 @@ import { fileURLToPath } from "node:url"
 
 const bin = fileURLToPath(new URL("../bin/truth.js", import.meta.url))
 
-function cli(dir) {
+function cli(dir, extraEnv = {}) {
   return (args) => new Promise((resolve) => {
     execFile(process.execPath, [bin, ...args], {
       cwd: dir,
-      env: { ...process.env, TRUTH_DIR: join(dir, ".truth") },
+      env: { ...process.env, TRUTH_DIR: join(dir, ".truth"), ...extraEnv },
     }, (error, stdout, stderr) => {
       resolve({ code: error ? error.code : 0, stdout, stderr })
     })
   })
 }
+
+const git = (dir, ...args) => new Promise((resolve, reject) => {
+  execFile("git", ["-C", dir, ...args], (error, stdout) => (error ? reject(error) : resolve(stdout)))
+})
 
 test("init, claim, two runs: PROBABLE then VERIFIED", async () => {
   const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
@@ -67,6 +71,43 @@ test("there is no command that records an observation directly", async () => {
     const result = await run(["observe", id, "c1"])
     assert.equal(result.code, 2)
     assert.match(result.stderr, /unknown command/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+test("the review packet is blind and the doctor reports every anchor", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    await writeFile(join(dir, "target.txt"), "content")
+    const run = cli(dir)
+    const id = (await run(["init", "blind packet"])).stdout.trim()
+    await run(["claim", id, "target.txt exists", "--check", JSON.stringify({ id: "c1", type: "file-exists", path: "target.txt" })])
+    await run(["run", id])
+    const packet = await run(["packet", id])
+    assert.match(packet.stdout, /BLIND REVIEW PACKET/)
+    assert.match(packet.stdout, /claim: target.txt exists/)
+    assert.doesNotMatch(packet.stdout, /\((model|human)\)|reviews:|commands:|status:/)
+    const doctor = await run(["doctor"])
+    assert.equal(doctor.code, 0)
+    assert.match(doctor.stdout, /ok 1/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("TRUTH_ANCHOR=git stores the anchor in a git ref", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    await git(dir, "init", "-q")
+    await writeFile(join(dir, "target.txt"), "content")
+    const run = cli(dir, { TRUTH_ANCHOR: "git" })
+    const id = (await run(["init", "git anchored"])).stdout.trim()
+    await run(["claim", id, "target.txt exists", "--check", JSON.stringify({ id: "c1", type: "file-exists", path: "target.txt" })])
+    const ref = (await git(dir, "rev-parse", "refs/truth/anchors/" + id)).trim()
+    assert.match(ref, /^[0-9a-f]{40,64}$/)
+    const doctor = await run(["doctor"])
+    assert.equal(doctor.code, 0)
+    assert.match(doctor.stdout, /ok 1/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

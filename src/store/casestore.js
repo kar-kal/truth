@@ -4,6 +4,7 @@
 import { mkdir, readFile, writeFile, rename, readdir, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { createHash, randomBytes } from "node:crypto"
+import { execFile } from "node:child_process"
 import { parseJournal, serializeJournal, JournalError } from "../core/journal.js"
 import { genesisHash, rowHash } from "../core/chain.js"
 
@@ -18,9 +19,10 @@ export class CaseError extends Error {
 const CASE_ID = /^case-\d{8}-[a-z0-9]{6}$/
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export function caseStore({ root, now = () => Date.now(), lock = {} }) {
+export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }) {
   const casesDir = join(root, "cases")
   const anchorsDir = join(root, "anchors")
+  const heads = headStore ?? sidecarHeadStore(anchorsDir)
   const lockOptions = {
     leaseMs: lock.leaseMs ?? 5000,
     waitMs: lock.waitMs ?? 5000,
@@ -32,11 +34,9 @@ export function caseStore({ root, now = () => Date.now(), lock = {} }) {
     return join(casesDir, id)
   }
   const fileOf = (id) => join(dirOf(id), "ledger.jsonl")
-  const anchorOf = (id) => join(anchorsDir, id + ".json")
 
   async function ensureDirs() {
     await mkdir(casesDir, { recursive: true })
-    await mkdir(anchorsDir, { recursive: true })
   }
 
   async function acquire(lockPath, owner) {
@@ -95,10 +95,7 @@ export function caseStore({ root, now = () => Date.now(), lock = {} }) {
       if (error instanceof JournalError) throw new CaseError("case " + id + ": " + error.message, error.code)
       throw error
     }
-    let anchor = null
-    try {
-      anchor = JSON.parse(await readFile(anchorOf(id), "utf8"))
-    } catch { anchor = null }
+    const anchor = await heads.get(id)
     let state = "match"
     if (!parsed.chain.ok) state = "broken"
     else if (!anchor) state = "none"
@@ -119,7 +116,7 @@ export function caseStore({ root, now = () => Date.now(), lock = {} }) {
     const tmp = join(loaded.dir, ".ledger.tmp-" + process.pid + "-" + randomBytes(4).toString("hex"))
     await writeFile(tmp, text, { mode: 0o600 })
     await rename(tmp, loaded.file)
-    await writeFile(anchorOf(loaded.id), JSON.stringify({ head: loaded.chain.head, count: loaded.entries.length }) + "\n", { mode: 0o600 })
+    await heads.set(loaded.id, { head: loaded.chain.head, count: loaded.entries.length })
   }
 
   function rowsFrom(header, entries) {
@@ -227,4 +224,49 @@ export function caseStore({ root, now = () => Date.now(), lock = {} }) {
   }
 
   return { root, casesDir, create, read, append, writeBlob, readBlob, listCaseIds, fileOf }
+}
+// The default anchor: a sidecar file next to the case directory, outside the case file.
+export function sidecarHeadStore(anchorsDir) {
+  return {
+    kind: "sidecar",
+    async get(id) {
+      try {
+        return JSON.parse(await readFile(join(anchorsDir, id + ".json"), "utf8"))
+      } catch { return null }
+    },
+    async set(id, value) {
+      await mkdir(anchorsDir, { recursive: true })
+      await writeFile(join(anchorsDir, id + ".json"), JSON.stringify(value) + "\n", { mode: 0o600 })
+    },
+  }
+}
+
+// A stronger anchor: the head is a blob referenced by a git ref, so it lives in the
+// repository object store and can be pushed to a remote with
+//   git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
+export function gitHeadStore({ repo, refPrefix = "refs/truth/anchors/" }) {
+  const git = (args, input) => new Promise((resolve, reject) => {
+    const child = execFile("git", ["-C", repo, ...args], (error, stdout, stderr) => {
+      if (error) reject(new Error("git " + args[0] + ": " + (String(stderr).trim() || error.message)))
+      else resolve(stdout)
+    })
+    if (input !== undefined) child.stdin.end(input)
+  })
+  return {
+    kind: "git",
+    async get(id) {
+      let sha
+      try {
+        sha = (await git(["rev-parse", "--verify", "--quiet", refPrefix + id])).trim()
+      } catch { return null }
+      if (!sha) return null
+      try {
+        return JSON.parse(await git(["cat-file", "-p", sha]))
+      } catch { return null }
+    },
+    async set(id, value) {
+      const blob = (await git(["hash-object", "-w", "--stdin"], JSON.stringify(value) + "\n")).trim()
+      await git(["update-ref", refPrefix + id, blob])
+    },
+  }
 }

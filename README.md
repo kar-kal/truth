@@ -41,6 +41,16 @@ truth claim <caseID> "install keeps the existing plugins entry" \
 truth run <caseID>
 truth run <caseID>        # a second run replicates deterministic checks
 truth show <caseID>
+truth packet <caseID>     # what a blind reviewer may see
+truth doctor              # check every case file and anchor
+```
+
+The default anchor is a sidecar file under `.truth/anchors`. With `--anchor git` (or
+`TRUTH_ANCHOR=git`) the head is stored as a blob in a git ref instead, so it can be
+pushed to a remote:
+
+```sh
+git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
 ```
 
 ## Design

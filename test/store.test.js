@@ -3,8 +3,11 @@ import assert from "node:assert/strict"
 import { mkdtemp, readFile, writeFile, unlink, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
-import { caseStore } from "../src/store/casestore.js"
+import { execFile } from "node:child_process"
+import { caseStore, gitHeadStore } from "../src/store/casestore.js"
 import { addClaim, addCommand } from "../src/core/ledger.js"
+import { parseJournal, serializeJournal } from "../src/core/journal.js"
+import { genesisHash, rowHash } from "../src/core/chain.js"
 
 const at = "2026-12-06T00:00:00.000Z"
 const check = { id: "c1", type: "file-exists", path: "README.md" }
@@ -72,3 +75,37 @@ test("blobs are content addressed and refs are validated", () => withStore(async
   assert.equal((await store.readBlob(id, first.ref)).toString(), "hello")
   await assert.rejects(() => store.readBlob(id, "../etc/passwd"), /invalid blob ref/)
 }))
+const git = (dir, ...args) => new Promise((resolve, reject) => {
+  execFile("git", ["-C", dir, ...args], (error, stdout) => (error ? reject(error) : resolve(stdout)))
+})
+
+test("the git anchor lives outside the case file and detects a rewritten ledger", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-git-"))
+  try {
+    await git(dir, "init", "-q")
+    const store = caseStore({ root: join(dir, ".truth"), headStore: gitHeadStore({ repo: dir }) })
+    const { id } = await store.create("git anchor")
+    await store.append(id, "test", makeClaim())
+    assert.equal((await store.read(id)).chain.state, "match")
+    const ref = (await git(dir, "rev-parse", "refs/truth/anchors/" + id)).trim()
+    assert.match(ref, /^[0-9a-f]{40,64}$/)
+
+    // Rewrite the ledger with a recomputed internal chain: the anchor still disagrees.
+    const file = store.fileOf(id)
+    const parsed = parseJournal(await readFile(file, "utf8"))
+    const entries = parsed.entries.map((entry) => (entry.kind === "claim" ? { ...entry, claim: "edited" } : entry))
+    let previous = genesisHash(parsed.header)
+    const rows = entries.map((entry) => {
+      const hash = rowHash(entry, previous)
+      previous = hash
+      return { e: entry, h: hash }
+    })
+    await writeFile(file, serializeJournal(parsed.header, rows))
+    const rewritten = await store.read(id)
+    assert.equal(rewritten.chain.ok, true)
+    assert.equal(rewritten.chain.state, "mismatch")
+    await assert.rejects(() => store.append(id, "test", makeClaim("next")), /anchor/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

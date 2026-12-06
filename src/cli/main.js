@@ -1,7 +1,7 @@
 // The command line. It is the only writer of observations: `run` executes the checks
 // and appends what the executor reported. There is no command that records a status.
 import { join } from "node:path"
-import { caseStore } from "../store/casestore.js"
+import { caseStore, gitHeadStore } from "../store/casestore.js"
 import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
@@ -19,6 +19,9 @@ const USAGE = [
   "truth waive <caseID> <checkID...> --reason <text>",
   "truth override <caseID> <reviewID> --reason <text>",
   "truth reanchor <caseID> --reason <text>",
+  "truth packet <caseID>            (blind review packet: claim, checks, observations)",
+  "truth doctor                     (check every case file and anchor)",
+  "global: --anchor sidecar|git     (default: $TRUTH_ANCHOR or sidecar)",
 ].join("\n")
 
 function setFlag(flags, name, value) {
@@ -95,6 +98,29 @@ function showCase(loaded, projection, result) {
   return lines.join("\n")
 }
 
+// What a reviewer sees: the claim, its checks and the observations. No origin, no
+// status, no other reviews, no commands.
+function showPacket(loaded, projection) {
+  const claim = projection.latestClaim
+  if (!claim) throw new UsageError("the case has no claim to review")
+  const lines = [
+    "BLIND REVIEW PACKET · " + loaded.id,
+    "question: " + loaded.header.question,
+    "claim: " + claim.claim,
+    "K: " + projection.claimDigest,
+    "checks:",
+  ]
+  for (const check of claim.checks) {
+    lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + " " + checkFields(check))
+    for (const observation of projection.byCheck.get(check.id) ?? []) {
+      lines.push("    " + observation.id + " run " + observation.run + " " + (observation.ok ? "ok" : "VIOLATED")
+        + " · " + observation.detail + (observation.outputSha256 ? " · output " + observation.outputSha256.slice(0, 16) : ""))
+    }
+  }
+  lines.push("record a review: truth review " + loaded.id + " --reviewer <you> --verdict support|challenge --note <what you checked>")
+  return lines.join("\n")
+}
+
 function checksFrom(flags) {
   const raw = flags.check === undefined ? [] : (Array.isArray(flags.check) ? flags.check : [flags.check])
   return raw.map((value, index) => {
@@ -111,9 +137,13 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const cwd = io.cwd ?? process.cwd()
   const stdout = io.stdout ?? ((line) => console.log(line))
   const stderr = io.stderr ?? ((line) => console.error(line))
-  const root = process.env.TRUTH_DIR || join(cwd, ".truth")
-  const store = caseStore({ root })
   const { positional, flags } = parseArgs(argv)
+  const root = process.env.TRUTH_DIR || join(cwd, ".truth")
+  const anchorKind = typeof flags.anchor === "string" ? flags.anchor : (process.env.TRUTH_ANCHOR ?? "sidecar")
+  const store = caseStore({
+    root,
+    ...(anchorKind === "git" ? { headStore: gitHeadStore({ repo: cwd }) } : {}),
+  })
   const [name, ...rest] = positional
 
   const describe = async (caseId) => {
@@ -204,6 +234,30 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         const { loaded, projection, result } = await describe(caseId)
         stdout(showCase(loaded, projection, result))
         return 0
+      }
+      case "packet": {
+        const [caseId] = rest
+        if (!caseId) throw new UsageError("packet needs <caseID>")
+        const { loaded, projection } = await describe(caseId)
+        stdout(showPacket(loaded, projection))
+        return 0
+      }
+      case "doctor": {
+        const ids = await store.listCaseIds()
+        const counts = { ok: 0, mismatch: 0, none: 0, broken: 0, unreadable: 0 }
+        for (const id of ids) {
+          try {
+            const loaded = await store.read(id)
+            const key = loaded.chain.state === "match" ? "ok" : loaded.chain.state
+            counts[key] += 1
+            stdout(id + " · " + key + " · " + loaded.header.question)
+          } catch (error) {
+            counts.unreadable += 1
+            stdout(id + " · unreadable · " + error.message)
+          }
+        }
+        stdout("cases " + ids.length + " · " + Object.entries(counts).map(([key, value]) => key + " " + value).join(" · "))
+        return ids.length > 0 && counts.ok === ids.length ? 0 : (ids.length === 0 ? 0 : 1)
       }
       case "list": {
         const ids = await store.listCaseIds()
