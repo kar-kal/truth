@@ -32,7 +32,16 @@ optional `expect` (`pass`, the default, or `fail` for an adversarial check).
 
 `command` checks are only executed by `truth run --allow-command`.
 
-## Quick start
+## Install as an OpenCode plugin
+
+```sh
+opencode plugin add github:kar-kal/truth
+```
+
+The package root exports the OpenCode plugin (`src/opencode/plugin.js`); the engine is
+also available as `truth/engine` and the CLI as the `truth` binary.
+
+## Quick start (CLI)
 
 ```sh
 truth init "does the install script keep other plugins?"

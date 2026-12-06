@@ -1,11 +1,17 @@
 {
   "name": "truth",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "A check-executing truth engine: the model proposes checks, the engine runs them, the ledger derives the status.",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=20" },
   "bin": { "truth": "./bin/truth.js" },
-  "exports": { ".": "./src/index.js" },
+  "exports": {
+    ".": "./src/opencode/plugin.js",
+    "./engine": "./src/index.js"
+  },
+  "dependencies": {
+    "@opencode/plugin": "latest"
+  },
   "scripts": { "test": "node --test test/*.test.js" }
 }
