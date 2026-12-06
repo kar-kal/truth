@@ -30,9 +30,10 @@ optional `expect` (`pass`, the default, or `fail` for an adversarial check).
 | `command` | `command`, `expectedExit` (default 0) |
 | `http` | `url`, `expectedStatus` (default 200) |
 
-`command` checks are executed only after a human records a consent for the current
-claim (`truth consent <caseID> --reason <text>` or `/case consent ...`) *and* the run
-passes `--allow-command`. A new claim invalidates the consent.
+`command` and `http` checks are executed only after a human records a consent for
+the current claim (`truth consent <caseID> --reason <text>` or `/case consent ...`);
+`command` checks additionally need `--allow-command`. A new claim invalidates the
+consent. Command output kept by the engine is capped at 128 KiB and marked truncated.
 
 ## Install as an OpenCode plugin
 

@@ -109,7 +109,8 @@ export async function registerTruth(ctx, options = {}) {
         if (!claim) throw new Error("the case has no claim; record one first")
         const outcomes = []
         for (const check of claim.checks) {
-          if (check.type === "command" && (input.allowCommand !== true || !projection.commandConsent)) continue
+          if (check.type === "command" && input.allowCommand !== true) continue
+          if ((check.type === "command" || check.type === "http") && !projection.commandConsent) continue
           const outcome = await runCheck(check, { cwd: directory, timeoutMs: check.timeoutMs, signal: context?.signal })
           const blob = outcome.output ? await store.writeBlob(input.caseId, outcome.output) : null
           outcomes.push({ check, outcome, blob })
@@ -274,6 +275,11 @@ export async function registerTruth(ctx, options = {}) {
                 if (!targets[0]) throw new Error("override needs a review id")
                 input = { command: "override", reviewId: targets[0], reason }
               } else if (verb === "consent") {
+                const { projection } = await describe(caseId)
+                const external = (projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
+                await respond(invocation, "consenting to: " + (external.length
+                  ? external.map((check) => check.id + " " + check.type).join(", ")
+                  : "no external checks on the current claim"))
                 input = { command: "consent", reason }
               } else {
                 input = { command: "reanchor", reason }

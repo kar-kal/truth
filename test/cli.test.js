@@ -55,11 +55,25 @@ test("command checks only run with --allow-command", async () => {
     assert.match(skipped.stdout, /skipped command check c1/)
     const noConsent = await run(["run", id, "--allow-command"])
     assert.match(noConsent.stdout, /must consent/)
-    await run(["consent", id, "--reason", "test the command gate"])
+    const consent = await run(["consent", id, "--reason", "test the command gate"])
+    assert.match(consent.stdout, /consenting to: c1 command/)
     const allowed = await run(["run", id, "--allow-command"])
     assert.match(allowed.stdout, /status: PROBABLE/)
     const replicated = await run(["run", id, "--allow-command"])
     assert.match(replicated.stdout, /status: VERIFIED/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("http checks are gated by consent as well", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    const run = cli(dir)
+    const id = (await run(["init", "http gate"])).stdout.trim()
+    await run(["claim", id, "the local server answers", "--check", JSON.stringify({ id: "h1", type: "http", url: "http://127.0.0.1:1/" })])
+    const skipped = await run(["run", id])
+    assert.match(skipped.stdout, /skipped http check h1 \(a human must consent/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

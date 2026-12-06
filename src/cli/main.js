@@ -124,8 +124,8 @@ export async function main(argv = process.argv.slice(2), io = {}) {
             stdout("skipped command check " + check.id + " (pass --allow-command to execute it)")
             continue
           }
-          if (check.type === "command" && !before.projection.commandConsent) {
-            stdout("skipped command check " + check.id + " (a human must consent: truth consent " + caseId + " --reason <text>)")
+          if ((check.type === "command" || check.type === "http") && !before.projection.commandConsent) {
+            stdout("skipped " + check.type + " check " + check.id + " (a human must consent: truth consent " + caseId + " --reason <text>)")
             continue
           }
           const result = await runCheck(check, { cwd, timeoutMs: check.timeoutMs })
@@ -219,6 +219,9 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         const [caseId] = rest
         if (!caseId) throw new UsageError("consent needs <caseID>")
         if (typeof flags.reason !== "string") throw new UsageError("consent needs --reason")
+        const before = await describe(caseId)
+        const external = (before.projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
+        stdout("consenting to: " + (external.length ? external.map((check) => check.id + " " + check.type).join(", ") : "no external checks on the current claim"))
         const loaded = await store.append(caseId, "cli:consent", (entries) =>
           addCommand(entries, { command: "consent", reason: flags.reason }, nowIso()))
         const projection = project(loaded.entries)

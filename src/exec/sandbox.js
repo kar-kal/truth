@@ -11,15 +11,31 @@ export function cleanEnv(env = process.env) {
   return out
 }
 
+const MAX_OUTPUT_BYTES = 128 * 1024
+
 export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env, signal }) {
   return new Promise((resolve) => {
     if (signal?.aborted) {
-      resolve({ exitCode: null, signal: null, output: "", timedOut: false, aborted: true })
+      resolve({ exitCode: null, signal: null, output: "", timedOut: false, aborted: true, truncated: false, outputBytes: 0 })
       return
     }
-    let output = ""
+    const chunks = []
+    let captured = 0
+    let total = 0
+    let truncated = false
     let timedOut = false
     let aborted = false
+    const push = (chunk) => {
+      total += chunk.length
+      if (captured >= MAX_OUTPUT_BYTES) {
+        truncated = true
+        return
+      }
+      const take = chunk.subarray(0, MAX_OUTPUT_BYTES - captured)
+      chunks.push(take)
+      captured += take.length
+      if (take.length < chunk.length) truncated = true
+    }
     const child = spawn("sh", ["-c", command], { cwd, env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"] })
     const onAbort = () => {
       aborted = true
@@ -33,11 +49,17 @@ export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env
     const finish = (result) => {
       clearTimeout(timer)
       signal?.removeEventListener("abort", onAbort)
-      resolve(result)
+      const body = Buffer.concat(chunks).toString("utf8")
+      resolve({
+        ...result,
+        output: truncated ? body + "\n[output truncated: " + total + " bytes total]" : body,
+        truncated,
+        outputBytes: total,
+      })
     }
-    child.stdout.on("data", (chunk) => { output += chunk })
-    child.stderr.on("data", (chunk) => { output += chunk })
-    child.on("error", (error) => finish({ exitCode: null, signal: null, output: output + String(error), timedOut, aborted }))
-    child.on("close", (exitCode, sig) => finish({ exitCode, signal: sig, output, timedOut, aborted }))
+    child.stdout.on("data", push)
+    child.stderr.on("data", push)
+    child.on("error", (error) => finish({ exitCode: null, signal: null, timedOut, aborted }))
+    child.on("close", (exitCode, sig) => finish({ exitCode, signal: sig, timedOut, aborted }))
   })
 }

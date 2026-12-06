@@ -69,3 +69,11 @@ test("an aborted signal kills a running command", async () => {
   assert.equal(result.aborted, true)
   assert.ok(Date.now() - started < 2000)
 })
+
+test("command output is capped and marked as truncated", async () => {
+  const result = await runCommand({ command: "yes x | head -c 300000", cwd: process.cwd() })
+  assert.equal(result.truncated, true)
+  assert.equal(result.outputBytes, 300000)
+  assert.ok(result.output.length < 200000)
+  assert.match(result.output, /output truncated: 300000 bytes total/)
+})

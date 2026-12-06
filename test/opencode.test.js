@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
+import { createServer } from "node:http"
 import { registerTruth, REVIEWER_AGENT } from "../src/opencode/adapter.js"
 
 function fakeContext(dir) {
@@ -90,7 +91,7 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(mainAgentReview.content, /Rejected: only independent reviewer subagents/)
 }))
 
-test("command checks need allowCommand and a recorded consent, and a review needs an identity", () => withPlugin(async ({ call, commands }) => {
+test("command checks need allowCommand and a recorded consent, and a review needs an identity", () => withPlugin(async ({ call, commands, prompts }) => {
   const caseId = (await call("truth_case", { question: "exit 0" })).content
   await call("truth_claim", { caseId, claim: "exit 0 succeeds", checks: [{ id: "c1", type: "command", command: "exit 0" }] })
   const skipped = await call("truth_run", { caseId })
@@ -98,6 +99,7 @@ test("command checks need allowCommand and a recorded consent, and a review need
   const noConsent = await call("truth_run", { caseId, allowCommand: true })
   assert.match(noConsent.content, /must consent first/)
   await commands.get("case").execute({ sessionID: "ses_human", prompt: { text: "consent " + caseId + " --reason run the test" }, delivery: "queue" })
+  assert.ok(prompts.some((prompt) => /consenting to: c1 command/.test(prompt.text)))
   const ran = await call("truth_run", { caseId, allowCommand: true })
   assert.match(ran.content, /status: PROBABLE/)
   const anonymous = await call("truth_review", { caseId, verdict: "support", note: "looks right" }, { sessionID: "ses_x" })
@@ -121,4 +123,25 @@ test("the /case command opens a case, shows it and records a human waiver", () =
   assert.match(prompts.at(-1).text, new RegExp(caseId))
   await invoke("override " + caseId + " R9 --reason x")
   assert.match(prompts.at(-1).text, /truth: override target is not a review/)
+}))
+
+test("http checks need consent too", () => withPlugin(async ({ call, commands }) => {
+  const server = createServer((request, response) => {
+    response.writeHead(200)
+    response.end("ok")
+  })
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  const port = server.address().port
+  try {
+    const caseId = (await call("truth_case", { question: "local http" })).content
+    await call("truth_claim", { caseId, claim: "the local server answers 200", checks: [{ id: "h1", type: "http", url: "http://127.0.0.1:" + port + "/" }] })
+    const skipped = await call("truth_run", { caseId })
+    assert.match(skipped.content, /nothing was run: a human must consent first/)
+    await commands.get("case").execute({ sessionID: "ses_human", prompt: { text: "consent " + caseId + " --reason hit the local server" }, delivery: "queue" })
+    const ran = await call("truth_run", { caseId })
+    assert.match(ran.content, /run 1 ok/)
+    assert.match(ran.content, /HTTP 200/)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
 }))

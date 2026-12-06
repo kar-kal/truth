@@ -57,7 +57,8 @@ export async function runCheck(check, { cwd, timeoutMs = 30_000, signal } = {}) 
       const result = await runCommand({ command: check.command, cwd, timeoutMs: check.timeoutMs ?? timeoutMs, signal })
       output = result.output
       actual = !result.timedOut && !result.aborted && result.exitCode === check.expectedExit ? "pass" : "fail"
-      detail = "exit " + result.exitCode + (result.timedOut ? " (timed out)" : "") + (result.aborted ? " (aborted)" : "") + ", expected " + check.expectedExit
+      detail = "exit " + result.exitCode + (result.timedOut ? " (timed out)" : "") + (result.aborted ? " (aborted)" : "")
+        + (result.truncated ? " (output truncated to 128 KiB)" : "") + ", expected " + check.expectedExit
       outputSha256 = digest({ type: check.type, command: check.command, exitCode: result.exitCode, output: sha256(Buffer.from(result.output)) })
       break
     }
