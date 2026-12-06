@@ -31,6 +31,28 @@ The chain stayed `match` (10 entries). The raw ledger is
 `R2` is a CLI-recorded challenge used to exercise the human exit, not an independent
 reviewer's finding; its note says so.
 
+## Runtime acceptance after reload (session rule)
+
+OpenCode v2.4.5, plugin reloaded from `main` after `1a7af8d`, case
+`case-20261206-f11e7b`, 2026-12-06.
+
+- A probe case confirmed the running code records `session` on claims and rejects
+  `truth_review` from the build agent (`Rejected: only independent reviewer
+  subagents may record peer review; got build`).
+- Question: does an independent support review gate VERIFIED?
+- Claim: the package root exports the OpenCode plugin entry.
+- Checks: `c1` file-contains `package.json` `./src/opencode/plugin.js`; `c2`
+  file-exists `src/opencode/plugin.js`.
+
+| Step | Derived status |
+| --- | --- |
+| first `truth_run` | `PROBABLE` |
+| second `truth_run` (replication) | `PROBABLE` (needs an independent support review) |
+| `truth-reviewer` support review `R1` | `VERIFIED` |
+
+The raw ledger is
+[`acceptance/case-20261206-f11e7b.jsonl`](acceptance/case-20261206-f11e7b.jsonl).
+
 ## Found during acceptance
 
 The adapter claimed "reviewer subagents only" but accepted any agent identity for
