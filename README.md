@@ -35,7 +35,7 @@ optional `expect` (`pass`, the default, or `fail` for an adversarial check).
 `command` and `http` checks are executed only after a human records a consent for
 the current claim (`truth consent <caseID> --reason <text>` or `/case consent ...`);
 `command` checks additionally need `--allow-command`. A new claim invalidates the
-consent. Command output kept by the engine is capped at 128 KiB and marked truncated. HTTP response bodies are capped at 1 MiB, also marked truncated.
+consent. Command output kept by the engine is capped at 128 KiB and marked truncated. HTTP response bodies are capped at 1 MiB, also marked truncated. HTTP checks do not follow redirects: the observed response is the declared URL\u2019s own, so claim a redirect target directly if you want to verify it.
 
 ## Install as an OpenCode plugin
 
@@ -58,7 +58,7 @@ truth consent <caseID> --reason "run the build"   # a human allows command check
 truth run <caseID> --allow-command
 truth show <caseID>
 truth packet <caseID>     # what a blind reviewer may see
-truth doctor              # check every case file and anchor
+truth doctor              # check every case file, anchor, and evidence blob
 ```
 
 The default anchor is a sidecar file under `.truth/anchors`. With `--anchor git` (or
@@ -128,11 +128,23 @@ the run. File and http asserts follow your normal `read`/`webfetch` rules. Set
 
 ## Known limits
 
+- The trust root is this machine and its user. An agent holding a shell can run the
+  CLI (consent, waive, reanchor) directly, so the gates bind plugin-surface agents
+  and leave an audit trail; they do not resist a hostile local process.
 - The anchor lives on the same machine; an attacker who rewrites both the ledger and
-  the anchor is not detected.
+  the anchor is not detected. Push the git anchor refs if you want the remote to
+  witness the head.
+- `claimDigest` binds claim content (text + checks) only. Session and origin are
+  provenance, deliberately excluded; reviewer independence is evaluated from the
+  recorded sessions at derivation time.
 - `command` checks run with the user's permissions; there is no OS sandbox in v1.
+  Timeouts kill the whole process group, not only the shell.
+- HTTP checks do not follow redirects by design, and DNS rebinding between consent
+  and fetch is not defended beyond that.
 - Replication is a second engine run, not a second environment.
 - Reviewer independence is institutional, not cognitive. The reviewer agent's tool
   permissions are plugin-declared and can be overridden by user config; the in-plugin
   agent check remains as a second line.
-- Multi-user concurrency is only covered by the per-case lock.
+- Whole-ledger rewrite per append is deliberate at session scale; revisit only if
+  single cases reach roughly ten thousand entries. Multi-user concurrency is only
+  covered by the per-case lock.

@@ -23,7 +23,7 @@ const USAGE = [
   "truth override <caseID> <reviewID> --reason <text>",
   "truth reanchor <caseID> --reason <text>",
   "truth packet <caseID>            (blind review packet: claim, checks, observations)",
-  "truth doctor                     (check every case file and anchor)",
+  "truth doctor                     (check every case file, anchor, and evidence blob)",
   "global: --anchor sidecar|git     (default: $TRUTH_ANCHOR or sidecar)",
 ].join("\n")
 
