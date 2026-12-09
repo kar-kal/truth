@@ -1,6 +1,4 @@
 // The engine's vocabulary. Every value is spelled here and nowhere else.
-export const VERSION = "0.1.0"
-
 export const STATUSES = Object.freeze(["UNVERIFIED", "PROBABLE", "CONTESTED", "VERIFIED", "REFUTED"])
 export const STATUS_RANK = Object.freeze({ UNVERIFIED: 0, PROBABLE: 1, CONTESTED: 2, VERIFIED: 3, REFUTED: 4 })
 

@@ -7,6 +7,7 @@ import { createHash } from "node:crypto"
 import { createServer } from "node:http"
 import { runCheck } from "../src/exec/checks.js"
 import { runCommand } from "../src/exec/sandbox.js"
+import { planRun } from "../src/exec/runplan.js"
 
 async function withDir(fn) {
   const dir = await mkdtemp(join(tmpdir(), "truth-exec-"))
@@ -151,4 +152,24 @@ test("http checks observe the redirect response itself", async () => {
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))
   }
+})
+
+test("planRun decides eligibility once for every surface", () => {
+  const claim = { checks: [
+    { id: "f1", type: "file-exists" },
+    { id: "c1", type: "command" },
+    { id: "h1", type: "http" },
+  ] }
+  const withoutConsent = { latestClaim: claim, commandConsent: false }
+  let plan = planRun(withoutConsent)
+  assert.deepEqual(plan.eligible.map((c) => c.id), ["f1"])
+  assert.deepEqual(plan.skipped.map((s) => s.check.id + ":" + s.reason), ["c1:allow-command", "h1:consent"])
+  plan = planRun(withoutConsent, { allowCommand: true })
+  assert.deepEqual(plan.eligible.map((c) => c.id), ["f1"])
+  assert.deepEqual(plan.skipped.map((s) => s.check.id + ":" + s.reason), ["c1:consent", "h1:consent"])
+  const withConsent = { latestClaim: claim, commandConsent: true }
+  plan = planRun(withConsent, { allowCommand: true })
+  assert.deepEqual(plan.eligible.map((c) => c.id), ["f1", "c1", "h1"])
+  assert.deepEqual(plan.skipped, [])
+  assert.deepEqual(planRun({ latestClaim: null, commandConsent: false }), { eligible: [], skipped: [] })
 })

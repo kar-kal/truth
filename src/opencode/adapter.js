@@ -7,7 +7,8 @@ import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
-import { checkFields, renderCase } from "../render/case.js"
+import { planRun } from "../exec/runplan.js"
+import { externalChecksText, renderCase } from "../render/case.js"
 
 export const REVIEWER_AGENT = "truth-reviewer"
 
@@ -161,11 +162,7 @@ export async function registerTruth(ctx, options = {}) {
         if (loaded.chain.state !== "match") throw new Error("the ledger does not match its anchor (" + loaded.chain.state + "); a human reanchor is required")
         const claim = projection.latestClaim
         if (!claim) throw new Error("the case has no claim; record one first")
-        const eligible = claim.checks.filter((check) => {
-          if (check.type === "command" && input.allowCommand !== true) return false
-          if ((check.type === "command" || check.type === "http") && !projection.commandConsent) return false
-          return true
-        })
+        const eligible = planRun(projection, { allowCommand: input.allowCommand === true }).eligible
         // One assert per action group, before anything runs: a denial writes no
         // blobs and asks once instead of once per check.
         const groups = new Map()
@@ -391,10 +388,7 @@ export async function registerTruth(ctx, options = {}) {
                 input = { command: "override", reviewId: targets[0], reason }
               } else if (verb === "consent") {
                 const { projection } = await describe(caseId, directory)
-                const external = (projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
-                await respond(invocation, "consenting to: " + (external.length
-                  ? external.map((check) => check.id + " " + check.type + " " + checkFields(check)).join(", ")
-                  : "no external checks on the current claim"))
+                await respond(invocation, "consenting to: " + externalChecksText(projection.latestClaim))
                 input = { command: "consent", reason }
               } else {
                 input = { command: "reanchor", reason }

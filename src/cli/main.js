@@ -6,7 +6,8 @@ import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
-import { checkFields, renderCase, renderPacket } from "../render/case.js"
+import { planRun } from "../exec/runplan.js"
+import { externalChecksText, renderCase, renderPacket } from "../render/case.js"
 
 export class UsageError extends Error {}
 
@@ -118,16 +119,14 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         }
         const claim = before.projection.latestClaim
         if (!claim) throw new UsageError("the case has no claim; record one first")
+        const plan = planRun(before.projection, { allowCommand: Boolean(flags["allow-command"]) })
+        for (const { check, reason } of plan.skipped) {
+          stdout(reason === "allow-command"
+            ? "skipped command check " + check.id + " (pass --allow-command to execute it)"
+            : "skipped " + check.type + " check " + check.id + " (a human must consent: truth consent " + caseId + " --reason <text>)")
+        }
         const results = []
-        for (const check of claim.checks) {
-          if (check.type === "command" && !flags["allow-command"]) {
-            stdout("skipped command check " + check.id + " (pass --allow-command to execute it)")
-            continue
-          }
-          if ((check.type === "command" || check.type === "http") && !before.projection.commandConsent) {
-            stdout("skipped " + check.type + " check " + check.id + " (a human must consent: truth consent " + caseId + " --reason <text>)")
-            continue
-          }
+        for (const check of plan.eligible) {
           const result = await runCheck(check, { cwd, timeoutMs: check.timeoutMs })
           const blob = result.output ? await store.writeBlob(caseId, result.output) : null
           results.push({ check, result, blob })
@@ -230,8 +229,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         if (!caseId) throw new UsageError("consent needs <caseID>")
         if (typeof flags.reason !== "string") throw new UsageError("consent needs --reason")
         const before = await describe(caseId)
-        const external = (before.projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
-        stdout("consenting to: " + (external.length ? external.map((check) => check.id + " " + check.type + " " + checkFields(check)).join(", ") : "no external checks on the current claim"))
+        stdout("consenting to: " + externalChecksText(before.projection.latestClaim))
         const loaded = await store.append(caseId, "cli:consent", (entries) =>
           addCommand(entries, { command: "consent", reason: flags.reason }, nowIso()))
         const projection = project(loaded.entries)

@@ -13,6 +13,14 @@ function checkMarker(projection, check) {
   return check.volatile ? " [volatile]" : " [unreplicated]"
 }
 
+// The consent surfaces name the exact external checks a human is approving.
+export function externalChecksText(claim) {
+  const external = (claim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
+  return external.length
+    ? external.map((check) => check.id + " " + check.type + " " + checkFields(check)).join(", ")
+    : "no external checks on the current claim"
+}
+
 export function statusLines(loaded, result) {
   const lines = ["status: " + result.status]
   if (result.raw !== result.status) lines.push("  (derived ladder: " + result.raw + ")")
