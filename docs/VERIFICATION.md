@@ -164,6 +164,15 @@ Standalone runtime (2026-12-10): a reviewer launched by case id only recorded it
 support review with `model: "opencode-go/muse-ember-1.1-free#default"` taken from
 its session, and the case reached `VERIFIED`.
 
+## Universal investigation prompt acceptance
+
+Unaided `/case` run (2026-12-10) on a decidable question: the model converged
+without a clarification round, recorded the claim with replicated checks, and
+reached `VERIFIED` with a digest-pinned review. The prompt's step 0 requires
+intent/criteria clarification (at most two rounds) before recording, prohibits
+exploring unrelated directories, and stops without a claim when criteria would
+have to be invented.
+
 ## Found during acceptance
 
 The adapter claimed "reviewer subagents only" but accepted any agent identity for

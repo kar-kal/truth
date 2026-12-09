@@ -35,11 +35,13 @@ function investigationPrompt(caseId, question) {
     "A truth case was opened: " + caseId,
     "question: " + question,
     "",
-    "Investigate it with the truth tools:",
+    "Investigate it with the truth tools. The session directory only stores this case (and grounds relative check paths); unrelated files there are not evidence unless your claim references them.",
+    "",
+    "0. Clarify intent before checking. Restate the decision this question serves and the criteria that would decide it; every evaluative word (best, good enough, fast…) needs a threshold or a source. Inspect only evidence sources the question itself names. If intent or criteria are still unclear, ask the user the missing questions and wait (at most two rounds). It has converged when the claim, criteria, and an in-principle evidence source (a file, URL, or command) can each be stated concretely: state that narrow claim, record it, then gather evidence - asking the user only for access or missing sources. If after two rounds the claim still rests on invented criteria, say plainly that it is not decidable as posed and stop without recording a claim.",
     "1. truth_claim: state the claim and the checks that would decide it (types and fields per the truth_claim description; expect: \"fail\" for a counterexample check).",
-    "2. truth_run: the engine executes the checks and records the observations. Command/http checks need the human's recorded consent first (/case consent) and allowCommand:true; if a run is rejected for consent or permission, stop and tell the user - never execute checks yourself via shell.",
-    "3. Run truth_run again so every check is replicated (last two runs must agree), then ask the truth-reviewer subagent to review the case by id only, without telling it your expected verdict. Plugin-recorded claims need that independent support to reach VERIFIED.",
-    "4. truth_show: report the derived status and its reasons, the case id and claimDigest, each check's replication state, and the review verdict. After compaction, truth_show the case first to resume from the ledger.",
+    "2. truth_run: the engine executes the checks and records the observations. Command/http checks need the human's recorded consent first (/case consent) and allowCommand:true; if a run is rejected for consent or permission, stop and tell the user - never execute checks yourself via shell, and do not read plugin source to debug the gate.",
+    "3. Run truth_run again so every non-volatile check is replicated (last two runs must agree), then ask the truth-reviewer subagent to review the case by id only, without telling it your expected verdict. Plugin-recorded claims need that independent support to reach VERIFIED.",
+    "4. truth_show: report the derived status and its reasons, the case id and claimDigest, each check's replication state, and the review verdict; name any part of the question this case did not decide. After compaction, truth_show the case first to resume from the ledger.",
     "Never state a status yourself: the ledger derives it.",
   ].join("\n")
 }

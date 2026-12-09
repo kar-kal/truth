@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.6] - 2026-12-10
+
+### Changed
+
+- The `/case` investigation prompt is now universal: it first clarifies intent
+  and operational criteria (bounded at two rounds), states the narrow claim
+  before gathering evidence, and forbids exploring unrelated directories or
+  reading plugin source to debug gates.
+
+
 ## [0.6.5] - 2026-12-10
 
 ### Added

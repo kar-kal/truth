@@ -288,6 +288,10 @@ test("reviewer and investigation prompts carry the current rules", () => withPlu
   await command.execute({ sessionID: "ses_human", prompt: { text: "does target.txt exist?" }, delivery: "queue" })
   const investigation = prompts.at(-1).text
   assert.match(investigation, /never execute checks yourself via shell/)
+  assert.match(investigation, /Clarify intent before checking/)
+  assert.match(investigation, /at most two rounds/)
+  assert.match(investigation, /not decidable as posed/)
+  assert.match(investigation, /unrelated files there are not evidence/)
   assert.match(investigation, /last two runs must agree/)
   assert.match(investigation, /independent support to reach VERIFIED/)
 }))
