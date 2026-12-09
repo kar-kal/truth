@@ -108,11 +108,13 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(second.content, /status: PROBABLE/)
   assert.match(second.content, /independent support review/)
   const reviewer = { agent: REVIEWER_AGENT, sessionID: "ses_reviewer" }
-  const supported = await call("truth_review", { caseId, verdict: "support", note: "checked c1 against target.txt" }, reviewer)
+  const packet = await call("truth_show", { caseId }, reviewer)
+  const digest = packet.content.match(/claimDigest: ([0-9a-f]{64})/)[1]
+  const supported = await call("truth_review", { caseId, verdict: "support", note: "checked c1 against target.txt", claimDigest: digest }, reviewer)
   assert.match(supported.content, /review recorded: R1/)
   assert.doesNotMatch(supported.content, /status:/)
   assert.match((await call("truth_show", { caseId })).content, /status: VERIFIED/)
-  const challenged = await call("truth_review", { caseId, verdict: "challenge", note: "c1 only checks existence, not content" }, reviewer)
+  const challenged = await call("truth_review", { caseId, verdict: "challenge", note: "c1 only checks existence, not content", claimDigest: digest }, reviewer)
   assert.match(challenged.content, /review recorded: R2/)
   assert.match((await call("truth_show", { caseId })).content, /status: CONTESTED/)
   const denied = await call("truth_run", { caseId }, reviewer)
@@ -269,7 +271,9 @@ test("a review pinned to a stale claim digest is rejected", () => withPlugin(asy
   await call("truth_claim", { caseId, claim: "target.txt changed", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
   const rejected = await call("truth_review", { caseId, verdict: "support", note: "looked at the old claim", claimDigest: stale }, reviewer)
   assert.match(rejected.content, /Rejected: .*stale/)
-  const accepted = await call("truth_review", { caseId, verdict: "support", note: "looked at the current claim" }, reviewer)
+  const freshPacket = await call("truth_show", { caseId }, reviewer)
+  const freshDigest = freshPacket.content.match(/claimDigest: ([0-9a-f]{64})/)[1]
+  const accepted = await call("truth_review", { caseId, verdict: "support", note: "looked at the current claim", claimDigest: freshDigest }, reviewer)
   assert.match(accepted.content, /review recorded: R1/)
   assert.doesNotMatch(accepted.content, /status:/)
 }))

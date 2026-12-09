@@ -23,11 +23,11 @@ export function derive(projection, { chainState = "match" } = {}) {
       for (const { check, observation } of violated) {
         reasons.push("check " + check.id + " (" + check.type + ") did not meet its expectation: " + observation.detail)
       }
-    } else if (unobserved.length > 0) {
-      reasons.push("unobserved check(s): " + unobserved.map((check) => check.id).join(", "))
     } else if (projection.activeChallenges.length > 0) {
       status = "CONTESTED"
       reasons.push("active challenge(s): " + projection.activeChallenges.map((review) => review.id).join(", "))
+    } else if (unobserved.length > 0) {
+      reasons.push("unobserved check(s): " + unobserved.map((check) => check.id).join(", "))
     } else {
       // Every non-volatile active check must be replicated; volatile checks are
       // declared output-varying and visible in the claim, so they do not block.

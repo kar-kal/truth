@@ -263,12 +263,9 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
     const hash = createHash("sha256").update(buffer).digest("hex")
     const blobDir = join(dirOf(id), "blobs")
     await mkdir(blobDir, { recursive: true })
-    const path = join(blobDir, hash)
-    try {
-      await stat(path)
-    } catch {
-      await writeFile(path, buffer, { mode: 0o600 })
-    }
+    // Atomic publish unconditionally: a partial file at the final path (from a
+    // killed pre-atomic write) is repaired instead of trusted by existence.
+    await writeAtomic(join(blobDir, hash), buffer)
     return { sha256: hash, ref: "blobs/" + hash }
   }
 

@@ -9,6 +9,5 @@ export const REVIEW_VERDICTS = Object.freeze(["support", "challenge"])
 export const COMMAND_NAMES = Object.freeze(["waive", "override", "reanchor", "consent"])
 
 export const ENTRY_PREFIX = Object.freeze({ claim: "C", observation: "O", review: "R", command: "K" })
-export const ENTRY_KINDS = Object.freeze(Object.keys(ENTRY_PREFIX))
 
 export const DEFAULT_TIMEOUT_MS = 30_000

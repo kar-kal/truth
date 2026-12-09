@@ -5,6 +5,7 @@ import { stat } from "node:fs/promises"
 import { createHash } from "node:crypto"
 import { isAbsolute, join } from "node:path"
 import { digest } from "../core/chain.js"
+import { DEFAULT_TIMEOUT_MS } from "../core/constants.js"
 import { runCommand } from "./sandbox.js"
 
 const sha256 = (buffer) => createHash("sha256").update(buffer).digest("hex")
@@ -45,7 +46,7 @@ async function hashAndFind(target, pattern) {
   return { contentSha256: hash.digest("hex"), offset: found }
 }
 
-export async function runCheck(check, { cwd, timeoutMs = 30_000, signal } = {}) {
+export async function runCheck(check, { cwd, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) {
   const started = Date.now()
   let actual = "fail"
   let detail = ""

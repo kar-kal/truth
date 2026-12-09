@@ -4,7 +4,7 @@ What has been run against the real engine, and what it proves.
 
 ## Local suite
 
-`node --test test/*.test.js` · 77 tests · core, executor, store (including concurrent
+`node --test test/*.test.js` · 79 tests · core, executor, store (including concurrent
 appends and the git anchor), CLI, property invariants, red team, architecture guards.
 
 ## Runtime acceptance

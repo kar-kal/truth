@@ -176,3 +176,13 @@ test("orphan blobs are listed and pruned past the grace age only", () => withSto
   assert.equal((await store.readBlob(id, referenced.ref)).toString(), "evidence")
   assert.deepEqual(await store.listOrphanBlobs(id), [])
 }))
+
+test("writeBlob repairs a partial file left at the final path", () => withStore(async (store) => {
+  const { id } = await store.create("blob repair")
+  const blob = await store.writeBlob(id, "complete evidence")
+  const path = join(store.root, "cases", id, "blobs", blob.sha256)
+  await writeFile(path, "partial")
+  assert.equal((await store.readBlob(id, blob.ref)).toString(), "partial")
+  await store.writeBlob(id, "complete evidence")
+  assert.equal((await store.readBlob(id, blob.ref)).toString(), "complete evidence")
+}))

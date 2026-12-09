@@ -210,20 +210,20 @@ export async function registerTruth(ctx, options = {}) {
     },
     {
       name: "review",
-      description: "Record one independent review bound to the claim version you read: pass claimDigest from truth_show to pin it (a changed claim is rejected as stale). Reviewer subagents only; the reviewer identity comes from the agent, not from input.",
+      description: "Record one independent review bound to the claim version you read: pass the claimDigest from truth_show (required) to pin it (a changed claim is rejected as stale). Reviewer subagents only; the reviewer identity comes from the agent, not from input.",
       input: schema({
         caseId: { type: "string" },
         verdict: { type: "string", enum: ["support", "challenge"] },
         note: { type: "string" },
         claimDigest: { type: "string" },
-      }, ["caseId", "verdict", "note"]),
+      }, ["caseId", "verdict", "note", "claimDigest"]),
       execute: async (input, context) => {
         const reviewer = context?.agent
         if (typeof reviewer !== "string" || reviewer.length === 0) throw new Error("a review needs a reviewer identity")
         if (reviewer !== REVIEWER_AGENT) throw new Error("only independent reviewer subagents may record peer review; got " + reviewer)
         const store = storeFor(await directoryFor(context))
         const loaded = await store.append(input.caseId, "opencode:review", (entries) =>
-          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID, ...(input.claimDigest ? { claimDigest: input.claimDigest } : {}) }, nowIso()))
+          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID, claimDigest: input.claimDigest }, nowIso()))
         const projection = project(loaded.entries)
         const recorded = [...loaded.entries].reverse().find((entry) => entry.kind === "review")
         return reply(renderPacket(loaded, projection, "review recorded: " + recorded.id + " (the packet stays blind: no status, no other reviews)"))

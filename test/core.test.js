@@ -261,3 +261,11 @@ test("an observation can require the claim digest it was executed against", () =
     /claim changed while its checks were running/,
   )
 })
+
+test("an active challenge is CONTESTED even before checks are observed", () => {
+  let entries = claimed()
+  entries = addReview(entries, { reviewer: "skeptic", verdict: "challenge", note: "not convinced yet" }, at)
+  const result = derive(project(entries))
+  assert.equal(result.status, "CONTESTED")
+  assert.match(result.reasons.join(" "), /active challenge/)
+})

@@ -2,6 +2,7 @@
 // environment is reduced to the variables a normal build needs, and a timeout always
 // kills the child.
 import { spawn } from "node:child_process"
+import { DEFAULT_TIMEOUT_MS } from "../core/constants.js"
 
 const KEEP = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SHELL", "TERM"]
 
@@ -34,7 +35,7 @@ function killTree(child) {
   }
 }
 
-export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env, signal }) {
+export function runCommand({ command, cwd, timeoutMs = DEFAULT_TIMEOUT_MS, env = process.env, signal }) {
   return new Promise((resolve) => {
     if (signal?.aborted) {
       resolve({ exitCode: null, signal: null, output: "", timedOut: false, aborted: true, truncated: false, outputBytes: 0 })

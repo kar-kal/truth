@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.4] - 2026-12-10
+
+### Changed
+
+- An active challenge now derives `CONTESTED` even before checks are observed
+  (refuted still dominates), matching the documented status ladder.
+- `truth_review` requires `claimDigest` at the tool surface, pinning the review
+  to the claim version read.
+
+### Fixed
+
+- Evidence blobs are published atomically and rewritten unconditionally, so a
+  partial file from a killed write is repaired instead of trusted by existence.
+- Removed dead exports (`ENTRY_KINDS`); `DEFAULT_TIMEOUT_MS` now backs the
+  executor defaults.
+
+
 ## [0.6.3] - 2026-12-10
 
 ### Changed
