@@ -225,6 +225,12 @@ test("the permission hook forces a live ask for truth_execute over a default all
   const other = { action: "read", effect: "allow" }
   hook(other)
   assert.equal(other.effect, "allow")
+  const truthHttp = { action: "webfetch", effect: "allow", metadata: { caseId: "case-x" } }
+  hook(truthHttp)
+  assert.equal(truthHttp.effect, "ask")
+  const plainWeb = { action: "webfetch", effect: "allow", metadata: {} }
+  hook(plainWeb)
+  assert.equal(plainWeb.effect, "allow")
 }))
 
 test("options.commandPrompt=false skips the permission hook", () => withPlugin(async ({ permissionHooks }) => {

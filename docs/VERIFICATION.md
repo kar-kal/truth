@@ -4,7 +4,7 @@ What has been run against the real engine, and what it proves.
 
 ## Local suite
 
-`node --test test/*.test.js` · 76 tests · core, executor, store (including concurrent
+`node --test test/*.test.js` · 77 tests · core, executor, store (including concurrent
 appends and the git anchor), CLI, property invariants, red team, architecture guards.
 
 ## Runtime acceptance
@@ -148,6 +148,15 @@ Runtime probes (2026-12-10, local code):
 - Blob orphans: a TOCTOU-rejected run leaves its blob unreferenced (1 file per
   distinct rejected output). Doctor now reports orphans and `--prune` removes
   those older than one hour under the case lock.
+
+## Experience remediation probes
+
+Full walkthroughs (CLI journey including tamper/reanchor/waive recovery, an unaided
+`/case` run, and the web UI session view) produced prompt, wording, and exit-code
+fixes. The http live-prompt probe: a consented http check run headlessly printed
+`permission requested: webfetch (http://127.0.0.1:8797/target.txt); auto-rejecting`
+before any fetch — the local server's access log stayed empty and no observation
+was recorded.
 
 ## Found during acceptance
 

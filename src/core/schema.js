@@ -33,7 +33,7 @@ export function validateCheck(check) {
   const allowed = new Set(["id", "type", "expect", "timeoutMs", "volatile", ...Object.keys(spec.required), ...Object.keys(spec.optional)])
   for (const key of Object.keys(check)) if (!allowed.has(key)) throw new SchemaError("check " + check.id + ": unknown field " + key)
   for (const [key, test] of Object.entries(spec.required)) {
-    if (!Object.hasOwn(check, key)) throw new SchemaError("check " + check.id + ": missing " + key)
+    if (!Object.hasOwn(check, key)) throw new SchemaError("check " + check.id + ": missing " + key + " (" + check.type + " needs: " + Object.keys(spec.required).join(", ") + ")")
     if (!test(check[key])) throw new SchemaError("check " + check.id + ": invalid " + key)
   }
   for (const [key, test] of Object.entries(spec.optional)) {

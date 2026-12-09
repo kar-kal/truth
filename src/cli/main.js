@@ -133,7 +133,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         }
         if (results.length === 0) {
           stdout("nothing was run")
-          return 0
+          return 1
         }
         const loaded = await store.append(caseId, "cli:run", (entries) => {
           let next = entries
@@ -183,9 +183,11 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       case "doctor": {
         const ids = await store.listCaseIds()
         const counts = { ok: 0, mismatch: 0, none: 0, broken: 0, unreadable: 0 }
+        let empty = 0
         for (const id of ids) {
           try {
             const loaded = await store.read(id)
+            if (loaded.entries.length === 0) empty += 1
             const key = loaded.chain.state === "match" ? "ok" : loaded.chain.state
             let suffix = ""
             if (key === "ok") {
@@ -212,7 +214,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
             stdout(id + " · unreadable · " + error.message)
           }
         }
-        stdout("cases " + ids.length + " · " + Object.entries(counts).map(([key, value]) => key + " " + value).join(" · "))
+        stdout("cases " + ids.length + " · " + Object.entries(counts).map(([key, value]) => key + " " + value).join(" · ") + (empty > 0 ? " · empty " + empty : ""))
         return ids.length > 0 && counts.ok === ids.length ? 0 : (ids.length === 0 ? 0 : 1)
       }
       case "list": {
@@ -286,7 +288,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         throw new UsageError("unknown command: " + name + "\n" + USAGE)
     }
   } catch (error) {
-    if (error instanceof UsageError) {
+    if (error instanceof UsageError || error.code === "LEDGER_INVALID") {
       stderr(error.message)
       return 2
     }

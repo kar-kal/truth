@@ -13,12 +13,24 @@ const at = "2026-12-06T00:00:00.000Z"
 const check = { id: "c1", type: "file-exists", path: "README.md" }
 const makeClaim = (claim = "original") => (entries) => addClaim(entries, { claim, checks: [check], origin: "human" }, at)
 
+async function rmTree(dir) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await rm(dir, { recursive: true, force: true })
+      return
+    } catch (error) {
+      if (attempt === 2) throw error
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+  }
+}
+
 async function withStore(fn) {
   const dir = await mkdtemp(join(tmpdir(), "truth-store-"))
   try {
     return await fn(caseStore({ root: join(dir, ".truth") }))
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await rmTree(dir)
   }
 }
 

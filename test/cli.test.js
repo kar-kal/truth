@@ -178,3 +178,23 @@ test("doctor reports orphan blobs and prunes aged ones", async () => {
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("cli exit codes distinguish usage errors from nothing-ran, and doctor counts empty cases", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    const run = cli(dir)
+    const id = (await run(["init", "exit code demo"])).stdout.trim()
+    const doctor = await run(["doctor"])
+    assert.equal(doctor.code, 0, doctor.stdout + doctor.stderr)
+    assert.match(doctor.stdout, /empty 1/)
+    const badClaim = await run(["claim", id, "bad check", "--check", JSON.stringify({ id: "c1", type: "file-contains", path: "target.txt" })])
+    assert.equal(badClaim.code, 2)
+    assert.match(badClaim.stderr, /file-contains needs: path, pattern/)
+    await run(["claim", id, "needs consent", "--check", JSON.stringify({ id: "c1", type: "command", command: "exit 0" })])
+    const nothing = await run(["run", id, "--allow-command"])
+    assert.equal(nothing.code, 1)
+    assert.match(nothing.stdout, /nothing was run/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

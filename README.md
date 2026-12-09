@@ -118,11 +118,12 @@ Plugin options use the V2 object form in `opencode.jsonc`:
 
 `anchor` is `sidecar` (default) or `git`; `root` overrides the `.truth` directory.
 
-Ledger consent always gates command/http checks inside the plugin. For command
-checks the plugin also registers a permission `evaluate` hook that turns the
-default broad allow for its `truth_execute` action into a live `ask` prompt at run
-time; an explicit configured `deny` for `truth_execute` remains final and blocks
-the run. File and http asserts follow your normal `read`/`webfetch` rules. Set
+Ledger consent always gates command/http checks inside the plugin. The plugin also
+registers a permission `evaluate` hook that turns the default broad allow for its
+`truth_execute` action — and for its own http checks, identified by case metadata —
+into a live `ask` prompt at run time; an explicit configured `deny` remains final
+and blocks the run. General `webfetch` calls and file `read` asserts follow your
+normal rules. Set
 `"commandPrompt": false` in the plugin options to opt out of the live prompt
 (ledger consent still applies).
 

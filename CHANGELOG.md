@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.3] - 2026-12-10
+
+### Changed
+
+- The live permission prompt now also covers the plugin's own http checks
+  (scoped by case metadata); general webfetch calls are unaffected.
+- `truth doctor` counts empty (claim-less) cases in its summary.
+- CLI `run` exits 1 when nothing was run; schema/ledger input errors exit 2.
+- Check validation errors name the required fields for the type.
+
+### Fixed
+
+- Investigation and reviewer prompts now carry the report elements, compaction
+  resume hint, and a file-contents-are-evidence instruction found missing in
+  end-to-end experience walkthroughs.
+
+
 ## [0.6.2] - 2026-12-10
 
 ### Added
