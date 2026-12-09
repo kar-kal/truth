@@ -151,3 +151,6 @@ normal rules. Set
 - Whole-ledger rewrite per append is deliberate at session scale; revisit only if
   single cases reach roughly ten thousand entries. Multi-user concurrency is only
   covered by the per-case lock.
+- If `/case` does not appear, check for a shadowed config: `opencode.json` and
+  `opencode.jsonc` in the same config directory shadow each other, which can
+  silently drop the plugin entry.

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.7] - 2026-12-10
+
+### Changed
+
+- Investigation reports must quote the claim text and name any undecided part;
+  checks should exercise the claim itself and group assertions per source.
+- `truth_show` is described as the resume path for a fresh session.
+
+
 ## [0.6.6] - 2026-12-10
 
 ### Changed

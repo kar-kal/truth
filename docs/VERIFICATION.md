@@ -168,7 +168,7 @@ its session, and the case reached `VERIFIED`.
 
 Unaided `/case` run (2026-12-10) on a decidable question: the model converged
 without a clarification round, recorded the claim with replicated checks, and
-reached `VERIFIED` with a digest-pinned review. The prompt's step 0 requires
+reached `VERIFIED` with a digest-pinned review; a follow-up unaided run after the wording refinements again converged without a clarification round and reached `VERIFIED` with a blind reviewer. The prompt's step 0 requires
 intent/criteria clarification (at most two rounds) before recording, prohibits
 exploring unrelated directories, and stops without a claim when criteria would
 have to be invented.

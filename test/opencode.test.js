@@ -88,6 +88,7 @@ test("the adapter registers the tools and the reviewer agent", () => withPlugin(
   assert.equal(agents.get(REVIEWER_AGENT).hidden, true)
   assert.match(agents.get(REVIEWER_AGENT).system, /only the engine writes observations/)
   assert.match(agents.get(REVIEWER_AGENT).description, /independent support to reach VERIFIED/)
+  assert.match(tools.get("truth_show").description, /resume a case in a new session/)
   assert.match(commands.get("case").description, /consent/)
   const rules = agents.get(REVIEWER_AGENT).permissions
   assert.ok(rules.some((rule) => rule.action === "*" && rule.effect === "deny"))
@@ -292,6 +293,8 @@ test("reviewer and investigation prompts carry the current rules", () => withPlu
   assert.match(investigation, /at most two rounds/)
   assert.match(investigation, /not decidable as posed/)
   assert.match(investigation, /unrelated files there are not evidence/)
+  assert.match(investigation, /exercise the claim itself/)
+  assert.match(investigation, /claim text/)
   assert.match(investigation, /last two runs must agree/)
   assert.match(investigation, /independent support to reach VERIFIED/)
 }))
