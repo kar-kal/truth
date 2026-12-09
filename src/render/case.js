@@ -47,7 +47,7 @@ export function renderCase(loaded, projection, result) {
     lines.push("reviews:")
     for (const review of projection.reviews) {
       const state = projection.activeChallenges.includes(review) ? "active" : "inactive"
-      lines.push("  " + review.id + " " + review.reviewer + " " + review.verdict + " (" + state + "): " + review.note)
+      lines.push("  " + review.id + " " + review.reviewer + " " + review.verdict + " (" + state + ")" + (review.model ? " · " + review.model : "") + ": " + review.note)
     }
   }
   if (projection.commands.length) {

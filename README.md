@@ -145,7 +145,9 @@ normal rules. Set
 - Replication is a second engine run, not a second environment.
 - Reviewer independence is institutional, not cognitive. The reviewer agent's tool
   permissions are plugin-declared and can be overridden by user config; the in-plugin
-  agent check remains as a second line.
+  agent check remains as a second line. The plugin never sets the reviewer's model,
+  so configure a different model family for `truth-reviewer` in your agents config
+  when a claim is consequential; recorded reviews carry the model used.
 - Whole-ledger rewrite per append is deliberate at session scale; revisit only if
   single cases reach roughly ten thousand entries. Multi-user concurrency is only
   covered by the per-case lock.

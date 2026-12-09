@@ -38,7 +38,7 @@ function investigationPrompt(caseId, question) {
     "Investigate it with the truth tools:",
     "1. truth_claim: state the claim and the checks that would decide it (types and fields per the truth_claim description; expect: \"fail\" for a counterexample check).",
     "2. truth_run: the engine executes the checks and records the observations. Command/http checks need the human's recorded consent first (/case consent) and allowCommand:true; if a run is rejected for consent or permission, stop and tell the user - never execute checks yourself via shell.",
-    "3. Run truth_run again so every check is replicated (last two runs must agree), then ask the truth-reviewer subagent to review the case. Plugin-recorded claims need that independent support to reach VERIFIED.",
+    "3. Run truth_run again so every check is replicated (last two runs must agree), then ask the truth-reviewer subagent to review the case by id only, without telling it your expected verdict. Plugin-recorded claims need that independent support to reach VERIFIED.",
     "4. truth_show: report the derived status and its reasons, the case id and claimDigest, each check's replication state, and the review verdict. After compaction, truth_show the case first to resume from the ledger.",
     "Never state a status yourself: the ledger derives it.",
   ].join("\n")
@@ -222,8 +222,15 @@ export async function registerTruth(ctx, options = {}) {
         if (typeof reviewer !== "string" || reviewer.length === 0) throw new Error("a review needs a reviewer identity")
         if (reviewer !== REVIEWER_AGENT) throw new Error("only independent reviewer subagents may record peer review; got " + reviewer)
         const store = storeFor(await directoryFor(context))
+        let model = null
+        try {
+          const session = await ctx.session.get({ sessionID: context.sessionID })
+          if (session.model?.providerID && session.model?.id) {
+            model = session.model.providerID + "/" + session.model.id + (session.model.variant ? "#" + session.model.variant : "")
+          }
+        } catch { /* model is audit metadata; its absence never blocks a review */ }
         const loaded = await store.append(input.caseId, "opencode:review", (entries) =>
-          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID, claimDigest: input.claimDigest }, nowIso()))
+          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID, claimDigest: input.claimDigest, ...(model ? { model } : {}) }, nowIso()))
         const projection = project(loaded.entries)
         const recorded = [...loaded.entries].reverse().find((entry) => entry.kind === "review")
         return reply(renderPacket(loaded, projection, "review recorded: " + recorded.id + " (the packet stays blind: no status, no other reviews)"))

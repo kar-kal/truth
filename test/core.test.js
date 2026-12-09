@@ -269,3 +269,10 @@ test("an active challenge is CONTESTED even before checks are observed", () => {
   assert.equal(result.status, "CONTESTED")
   assert.match(result.reasons.join(" "), /active challenge/)
 })
+
+test("a review records its model when supplied and omits it otherwise", () => {
+  const withModel = addReview(claimed(), { reviewer: "skeptic", verdict: "support", note: "checked", model: "prov/model#slow" }, at)
+  assert.equal(withModel.at(-1).model, "prov/model#slow")
+  const without = addReview(claimed(), { reviewer: "skeptic", verdict: "support", note: "checked" }, at)
+  assert.equal(Object.hasOwn(without.at(-1), "model"), false)
+})

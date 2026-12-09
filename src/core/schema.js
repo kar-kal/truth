@@ -90,7 +90,7 @@ const ENTRY_SPECS = {
       note: nonEmpty,
       claimDigest: isSha,
     },
-    optional: { session: nonEmpty },
+    optional: { session: nonEmpty, model: nonEmpty },
   },
   command: {
     required: {

@@ -198,3 +198,18 @@ test("cli exit codes distinguish usage errors from nothing-ran, and doctor count
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("cli review can record the reviewer model", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    const run = cli(dir)
+    const id = (await run(["init", "model record"])).stdout.trim()
+    await run(["claim", id, "a claim", "--check", JSON.stringify({ id: "c1", type: "file-exists", path: "target.txt" })])
+    await writeFile(join(dir, "target.txt"), "x")
+    const reviewed = await run(["review", id, "--reviewer", "human", "--verdict", "support", "--note", "looked", "--model", "prov/model#slow"])
+    assert.equal(reviewed.code, 0, reviewed.stderr)
+    assert.match(reviewed.stdout, /prov\/model#slow/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

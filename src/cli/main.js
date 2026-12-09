@@ -161,7 +161,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           throw new UsageError("review needs --reviewer, --verdict and --note")
         }
         const loaded = await store.append(caseId, "cli:review", (entries) =>
-          addReview(entries, { reviewer: flags.reviewer, verdict: flags.verdict, note: flags.note, session: flags.session }, nowIso()))
+          addReview(entries, { reviewer: flags.reviewer, verdict: flags.verdict, note: flags.note, session: flags.session, ...(typeof flags.model === "string" ? { model: flags.model } : {}) }, nowIso()))
         const projection = project(loaded.entries)
         stdout(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
         return 0

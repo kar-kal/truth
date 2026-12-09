@@ -86,6 +86,7 @@ export function addReview(entries, input, at) {
     note: input.note,
     claimDigest: projection.claimDigest,
     ...(nonEmpty(input.session) ? { session: input.session } : {}),
+    ...(nonEmpty(input.model) ? { model: input.model } : {}),
   })]
 }
 

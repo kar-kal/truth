@@ -46,7 +46,7 @@ function fakeContext(dir) {
     },
     session: {
       prompt: async (input) => { prompts.push(input) },
-      get: async (input) => ({ location: { directory: sessionDirs.get(input.sessionID) ?? dir } }),
+      get: async (input) => ({ location: { directory: sessionDirs.get(input.sessionID) ?? dir }, model: { providerID: "test-provider", id: "reviewer-model", variant: "high" } }),
     },
     permission: {
       hook: async (name, callback) => {
@@ -114,6 +114,7 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(supported.content, /review recorded: R1/)
   assert.doesNotMatch(supported.content, /status:/)
   assert.match((await call("truth_show", { caseId })).content, /status: VERIFIED/)
+  assert.match((await call("truth_show", { caseId })).content, /test-provider\/reviewer-model#high/)
   const challenged = await call("truth_review", { caseId, verdict: "challenge", note: "c1 only checks existence, not content", claimDigest: digest }, reviewer)
   assert.match(challenged.content, /review recorded: R2/)
   assert.match((await call("truth_show", { caseId })).content, /status: CONTESTED/)

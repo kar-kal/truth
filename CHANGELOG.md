@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.5] - 2026-12-10
+
+### Added
+
+- Reviews record the reviewer model (audit metadata; derivation unchanged).
+
+### Changed
+
+- The investigation prompt asks for the reviewer by case id only, without an
+  expected verdict.
+
+
 ## [0.6.4] - 2026-12-10
 
 ### Changed
