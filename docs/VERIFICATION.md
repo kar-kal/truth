@@ -4,7 +4,7 @@ What has been run against the real engine, and what it proves.
 
 ## Local suite
 
-`node --test test/*.test.js` · 74 tests · core, executor, store (including concurrent
+`node --test test/*.test.js` · 76 tests · core, executor, store (including concurrent
 appends and the git anchor), CLI, property invariants, red team, architecture guards.
 
 ## Runtime acceptance
@@ -124,6 +124,30 @@ OpenCode v2.5.0 standalone, isolated config, local plugin, 2026-12-10:
 - Command prompt probe on `case-20261209-636b3b` again failed closed
   (`permission requested: truth_execute …; auto-rejecting`, marker absent, zero
   observations).
+
+## Contract and durability probes
+
+SDK types checked in the installed `@opencode/plugin` declarations: tool context
+fields are required, and registrations created during `setup` attach to the plugin
+scope so unloading disposes them (the adapter relies on this). Property tests now
+also assert the strict replication invariant under `VERIFIED`.
+
+Runtime probes (2026-12-10, local code):
+
+- Approval chain: a session-scoped `truth_execute` deny rule blocked the run
+  (no marker, no observation). An explicit ask rule produced a sighted pending
+  `truth_execute` request that was then granted and executed (marker created,
+  observation recorded); baseline runs executed after the connected client granted
+  faster than polling could sight, complementing the headless auto-reject probes.
+- Cross-process lock: a second process got BUSY while held; after `kill -9` of the
+  holder, a recovery append succeeded once the lease expired (3.3 s) and the killed
+  transaction never landed. Three parallel processes serialized correctly.
+- Crash injection: 25 SIGKILLs at random points during append loops produced 23
+  clean matches and 2 anchor mismatches (ledger renamed, anchor not yet updated),
+  each healed by `reanchor`; zero torn or broken ledgers.
+- Blob orphans: a TOCTOU-rejected run leaves its blob unreferenced (1 file per
+  distinct rejected output). Doctor now reports orphans and `--prune` removes
+  those older than one hour under the case lock.
 
 ## Found during acceptance
 

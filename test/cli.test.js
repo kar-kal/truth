@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
@@ -149,6 +149,31 @@ test("consent names the full command and doctor verifies evidence blobs", async 
     const sick = await run(["doctor"])
     assert.equal(sick.code, 1)
     assert.match(sick.stdout, /unreadable.*blob O1 corrupt/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("doctor reports orphan blobs and prunes aged ones", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    const run = cli(dir)
+    const id = (await run(["init", "orphan report"])).stdout.trim()
+    await run(["claim", id, "prints evidence", "--check", JSON.stringify({ id: "c1", type: "command", command: "printf evidence" })])
+    await run(["consent", id, "--reason", "run it"])
+    await run(["run", id, "--allow-command"])
+    const blobsDir = join(dir, ".truth", "cases", id, "blobs")
+    const orphanName = "e".repeat(64)
+    await writeFile(join(blobsDir, orphanName), "orphan")
+    const before = await run(["doctor"])
+    assert.equal(before.code, 0, before.stdout + before.stderr)
+    assert.match(before.stdout, /orphans 1/)
+    const old = new Date(Date.now() - 7_200_000)
+    await utimes(join(blobsDir, orphanName), old, old)
+    const pruned = await run(["doctor", "--prune"])
+    assert.equal(pruned.code, 0, pruned.stdout + pruned.stderr)
+    assert.match(pruned.stdout, /pruned 1/)
+    assert.equal((await readdir(blobsDir)).includes(orphanName), false)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

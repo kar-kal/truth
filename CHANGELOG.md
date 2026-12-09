@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.2] - 2026-12-10
+
+### Added
+
+- `truth doctor` reports orphan evidence blobs and `--prune` deletes those older
+  than one hour (grace for in-flight runs).
+
+### Fixed
+
+- Nothing behavior-facing; durability and approval paths are now covered by
+  cross-process, kill-injection, and permission probes (see VERIFICATION.md).
+
+
 ## [0.6.1] - 2026-12-10
 
 ### Changed

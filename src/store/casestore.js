@@ -298,7 +298,39 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
     return { ok: problems.length === 0, problems }
   }
 
-  return { root, casesDir, create, read, append, writeBlob, readBlob, verifyBlobs, listCaseIds, fileOf }
+  // Blobs are written before the append that references them, so a rejected or
+  // crashed run can leave unreferenced files. They are harmless (content
+  // addressed, never read unless referenced) but accumulate distinct outputs.
+  async function listOrphanBlobs(id) {
+    const loaded = await read(id)
+    if (!loaded) throw new CaseError("unknown case: " + id, "UNKNOWN_CASE")
+    const referenced = new Set(loaded.entries.filter((entry) => entry.blob).map((entry) => entry.blob.slice("blobs/".length)))
+    let names
+    try {
+      names = await readdir(join(loaded.dir, "blobs"))
+    } catch { return [] }
+    return names.filter((name) => /^[0-9a-f]{64}$/.test(name) && !referenced.has(name)).map((name) => "blobs/" + name).sort()
+  }
+
+  async function pruneOrphanBlobs(id, { olderThanMs = 3_600_000 } = {}) {
+    return withLock(id, "doctor:prune", async () => {
+      const loaded = await read(id)
+      if (!loaded) throw new CaseError("unknown case: " + id, "UNKNOWN_CASE")
+      const orphans = await listOrphanBlobs(id)
+      let pruned = 0
+      for (const ref of orphans) {
+        const path = join(loaded.dir, ref)
+        const info = await stat(path).catch(() => null)
+        if (info && now() - info.mtimeMs > olderThanMs) {
+          await rm(path, { force: true })
+          pruned += 1
+        }
+      }
+      return { pruned, kept: orphans.length - pruned }
+    })
+  }
+
+  return { root, casesDir, create, read, append, writeBlob, readBlob, verifyBlobs, listOrphanBlobs, pruneOrphanBlobs, listCaseIds, fileOf }
 }
 // The default anchor: a sidecar file next to the case directory, outside the case file.
 export function sidecarHeadStore(anchorsDir) {

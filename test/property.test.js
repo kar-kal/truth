@@ -71,6 +71,7 @@ test("random operation sequences preserve the chain and the derivation invariant
         for (const check of projection.latestClaim.checks) {
           if (projection.waivedIds.has(check.id)) continue
           assert.equal(projection.latestObs(check.id)?.ok, true)
+          if (!check.volatile) assert.ok(projection.replicatedIds.has(check.id), check.id + " replicated")
         }
         assert.equal(projection.activeChallenges.length, 0)
       }

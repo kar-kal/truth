@@ -23,7 +23,7 @@ const USAGE = [
   "truth override <caseID> <reviewID> --reason <text>",
   "truth reanchor <caseID> --reason <text>",
   "truth packet <caseID>            (blind review packet: claim, checks, observations)",
-  "truth doctor                     (check every case file, anchor, and evidence blob)",
+  "truth doctor [--prune]           (check every case file, anchor, and evidence blob; prune orphan blobs older than 1h)",
   "global: --anchor sidecar|git     (default: $TRUTH_ANCHOR or sidecar)",
 ].join("\n")
 
@@ -187,6 +187,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           try {
             const loaded = await store.read(id)
             const key = loaded.chain.state === "match" ? "ok" : loaded.chain.state
+            let suffix = ""
             if (key === "ok") {
               const blobs = await store.verifyBlobs(id)
               if (!blobs.ok) {
@@ -195,9 +196,17 @@ export async function main(argv = process.argv.slice(2), io = {}) {
                 stdout(id + " · unreadable · blob " + problem.id + " " + problem.problem + " (" + problem.ref + ")")
                 continue
               }
+              const orphans = await store.listOrphanBlobs(id)
+              if (orphans.length > 0) {
+                suffix = " · orphans " + orphans.length
+                if (flags.prune) {
+                  const pruned = await store.pruneOrphanBlobs(id)
+                  suffix += " pruned " + pruned.pruned
+                }
+              }
             }
             counts[key] += 1
-            stdout(id + " · " + key + " · " + loaded.header.question)
+            stdout(id + " · " + key + " · " + loaded.header.question + suffix)
           } catch (error) {
             counts.unreadable += 1
             stdout(id + " · unreadable · " + error.message)

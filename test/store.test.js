@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, writeFile, unlink, rm } from "node:fs/promises"
+import { mkdtemp, readFile, utimes, writeFile, unlink, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { execFile } from "node:child_process"
@@ -144,4 +144,23 @@ test("verifyBlobs reports corrupt and missing evidence blobs", () => withStore(a
   await unlink(blobFile)
   result = await store.verifyBlobs(id)
   assert.deepEqual(result.problems, [{ id: "O1", ref: blob.ref, problem: "missing" }])
+}))
+
+test("orphan blobs are listed and pruned past the grace age only", () => withStore(async (store) => {
+  const { id } = await store.create("orphans")
+  const referenced = await store.writeBlob(id, "evidence")
+  const orphan = await store.writeBlob(id, "never committed")
+  await store.append(id, "test", (entries) => {
+    const claimedEntries = makeClaim()(entries)
+    return addObservation(claimedEntries, { checkId: "c1", ok: true, detail: "ran", outputSha256: "a".repeat(64), blob: referenced.ref }, at)
+  })
+  assert.deepEqual(await store.listOrphanBlobs(id), [orphan.ref])
+  assert.deepEqual(await store.pruneOrphanBlobs(id), { pruned: 0, kept: 1 })
+  const orphanFile = join(store.root, "cases", id, "blobs", orphan.sha256)
+  const old = new Date(Date.now() - 7_200_000)
+  await utimes(orphanFile, old, old)
+  assert.deepEqual(await store.pruneOrphanBlobs(id), { pruned: 1, kept: 0 })
+  await assert.rejects(() => store.readBlob(id, orphan.ref))
+  assert.equal((await store.readBlob(id, referenced.ref)).toString(), "evidence")
+  assert.deepEqual(await store.listOrphanBlobs(id), [])
 }))
