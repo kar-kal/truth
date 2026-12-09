@@ -30,7 +30,7 @@ export function validateCheck(check) {
   if (!nonEmpty(check.id)) throw new SchemaError("check id must be a non-empty string")
   if (!CHECK_TYPES.includes(check.type)) throw new SchemaError("check " + check.id + ": unknown type " + String(check.type))
   const spec = CHECK_SPECS[check.type]
-  const allowed = new Set(["id", "type", "expect", "timeoutMs", ...Object.keys(spec.required), ...Object.keys(spec.optional)])
+  const allowed = new Set(["id", "type", "expect", "timeoutMs", "volatile", ...Object.keys(spec.required), ...Object.keys(spec.optional)])
   for (const key of Object.keys(check)) if (!allowed.has(key)) throw new SchemaError("check " + check.id + ": unknown field " + key)
   for (const [key, test] of Object.entries(spec.required)) {
     if (!Object.hasOwn(check, key)) throw new SchemaError("check " + check.id + ": missing " + key)
@@ -45,8 +45,13 @@ export function validateCheck(check) {
   if (check.timeoutMs !== undefined && (!isInt(check.timeoutMs) || check.timeoutMs <= 0)) {
     throw new SchemaError("check " + check.id + ": invalid timeoutMs")
   }
+  if (check.volatile !== undefined && typeof check.volatile !== "boolean") {
+    throw new SchemaError("check " + check.id + ": invalid volatile")
+  }
   const normalized = { id: check.id, type: check.type, expect: check.expect ?? "pass" }
   if (check.timeoutMs !== undefined) normalized.timeoutMs = check.timeoutMs
+  // Only true is stored: older checks have no volatile key, so their claim digest is unchanged.
+  if (check.volatile === true) normalized.volatile = true
   for (const key of Object.keys(spec.required)) normalized[key] = check[key]
   for (const key of Object.keys(spec.optional)) if (check[key] !== undefined) normalized[key] = check[key]
   if (normalized.type === "command" && normalized.expectedExit === undefined) normalized.expectedExit = 0

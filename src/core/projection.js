@@ -52,17 +52,19 @@ export function project(entries) {
   }
   const runs = (checkId) => byCheck.get(checkId)?.length ?? 0
 
+  // Replicated means the last two runs agree: an older matching pair does not
+  // count once the output has changed since (A B A is not a replication).
   const replicatedChecks = []
   for (const check of latestClaim?.checks ?? []) {
     const list = byCheck.get(check.id) ?? []
     if (list.length < 2) continue
     const last = list[list.length - 1]
-    if (!last.ok || !last.outputSha256) continue
-    const matched = list.some((entry, index) => index > 0
-      && entry.ok && entry.outputSha256
-      && entry.outputSha256 === list[index - 1].outputSha256)
-    if (matched) replicatedChecks.push(check)
+    const previous = list[list.length - 2]
+    if (last.ok && previous.ok && last.outputSha256 && last.outputSha256 === previous.outputSha256) {
+      replicatedChecks.push(check)
+    }
   }
+  const replicatedIds = new Set(replicatedChecks.map((check) => check.id))
 
   const waivedIds = new Set(waiveDigests.filter((record) => record.digest && record.digest === currentDigest).flatMap((record) => record.ids))
   const consentDigests = new Set(commands.filter((entry) => entry.command === "consent" && entry.claimDigest).map((entry) => entry.claimDigest))
@@ -82,7 +84,7 @@ export function project(entries) {
   return Object.freeze({
     entries, claims, observations, reviews, commands, byId,
     latestClaim, claimDigest: currentDigest, byCheck, latestObs, runs,
-    replicatedChecks, activeChallenges, waivedIds, overriddenReviewIds, waivedChecks,
+    replicatedChecks, replicatedIds, activeChallenges, waivedIds, overriddenReviewIds, waivedChecks,
     consentDigests, commandConsent, claimSession, independentSupports, sameSessionSupports,
   })
 }

@@ -1,10 +1,16 @@
 // The one presentation of a case. Both the CLI and the OpenCode adapter render here.
 export function checkFields(check) {
-  const skip = new Set(["id", "type", "expect"])
+  const skip = new Set(["id", "type", "expect", "volatile"])
   return Object.entries(check)
     .filter(([key]) => !skip.has(key))
     .map(([key, value]) => key + "=" + JSON.stringify(value))
     .join(" ")
+}
+
+function checkMarker(projection, check) {
+  if (projection.waivedIds.has(check.id)) return " [waived]"
+  if (projection.replicatedIds?.has(check.id)) return " [replicated]"
+  return check.volatile ? " [volatile]" : " [unreplicated]"
 }
 
 export function statusLines(loaded, result) {
@@ -23,8 +29,7 @@ export function renderCase(loaded, projection, result) {
     lines.push("K: " + projection.claimDigest)
     lines.push("checks:")
     for (const check of claim.checks) {
-      const waived = projection.waivedIds.has(check.id) ? " [waived]" : ""
-      lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + waived + " " + checkFields(check))
+      lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + checkMarker(projection, check) + " " + checkFields(check))
       for (const observation of projection.byCheck.get(check.id) ?? []) {
         lines.push("    " + observation.id + " run " + observation.run + " " + (observation.ok ? "ok" : "VIOLATED") + " · " + observation.detail)
       }
@@ -57,7 +62,7 @@ export function renderPacket(loaded, projection) {
     "checks:",
   ]
   for (const check of claim.checks) {
-    lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + " " + checkFields(check))
+    lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + checkMarker(projection, check) + " " + checkFields(check))
     for (const observation of projection.byCheck.get(check.id) ?? []) {
       lines.push("    " + observation.id + " run " + observation.run + " " + (observation.ok ? "ok" : "VIOLATED")
         + " · " + observation.detail + (observation.outputSha256 ? " · output " + observation.outputSha256.slice(0, 16) : ""))

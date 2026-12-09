@@ -11,13 +11,13 @@ observations alone. The model never writes a status or an observation.
 | --- | --- |
 | `UNVERIFIED` | no claim, or at least one check has not been observed |
 | `PROBABLE` | every check passed, but a condition for `VERIFIED` is missing (no replication, or no independent support review) |
-| `VERIFIED` | every check passed, at least one was replicated with a matching output hash, and (when the claim declares a session) an independent support review exists |
+| `VERIFIED` | every check passed, every non-volatile check was replicated (its last two runs agree), and (when the claim declares a session) an independent support review exists |
 | `CONTESTED` | an active peer-review challenge |
 | `REFUTED` | a check failed, or a counterexample check unexpectedly passed |
 
 A ledger that no longer matches its anchor cannot reach `VERIFIED`: it is capped at `PROBABLE`.
 
-Replication compares evidence hashes, not only outcomes. For file checks the output hash (formula `hashV: 2`) covers the observed content or metadata, so a file that changed while still passing does not replicate. Observations recorded before that formula change keep their recorded hashes and remain valid; run the checks twice after upgrading to replicate under the new formula.
+Replication compares evidence hashes, not only outcomes. For file checks the output hash (formula `hashV: 2`) covers the observed content or metadata, so a file that changed while still passing does not replicate, and only the last two runs can replicate a check. Observations recorded before that formula change keep their recorded hashes and remain valid; run the checks twice after upgrading to replicate under the new formula. A check whose output legitimately varies run to run (timestamps, rotating content) can declare `"volatile": true`: it is part of the claim digest and visible to the reviewer, and it does not block `VERIFIED`, but at least one check must still replicate. Statuses are derived, never stored, so stricter rules may downgrade an older case to `PROBABLE` until it is re-run; no ledger migration is needed.
 
 ## Checks
 

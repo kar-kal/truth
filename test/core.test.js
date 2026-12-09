@@ -1,4 +1,5 @@
 import test from "node:test"
+import { readdirSync, readFileSync } from "node:fs"
 import assert from "node:assert/strict"
 import { addClaim, addCommand, addObservation, addReview } from "../src/core/ledger.js"
 import { project } from "../src/core/projection.js"
@@ -190,4 +191,61 @@ test("explicit optional check fields survive normalization as numbers", () => {
   const [command, http] = entries[0].checks
   assert.equal(command.expectedExit, 3)
   assert.equal(http.expectedStatus, 201)
+})
+
+test("every non-volatile check must be replicated for VERIFIED", () => {
+  let entries = claimed([check({ id: "c1" }), check({ id: "c2", path: "package.json" })])
+  entries = observed(entries, true, "a".repeat(64), "c1")
+  entries = observed(entries, true, "a".repeat(64), "c1")
+  entries = observed(entries, true, "b".repeat(64), "c2")
+  const result = derive(project(entries))
+  assert.equal(result.status, "PROBABLE")
+  assert.match(result.reasons.join(" "), /unreplicated check\(s\): c2/)
+  entries = observed(entries, true, "b".repeat(64), "c2")
+  assert.equal(status(entries), "VERIFIED")
+})
+
+test("a volatile check need not replicate, but one check still must", () => {
+  let entries = claimed([check({ id: "c1" }), check({ id: "c2", path: "package.json", volatile: true })])
+  entries = observed(entries, true, "a".repeat(64), "c1")
+  entries = observed(entries, true, "a".repeat(64), "c1")
+  entries = observed(entries, true, "b".repeat(64), "c2")
+  const result = derive(project(entries))
+  assert.equal(result.status, "VERIFIED")
+  assert.match(result.reasons.join(" "), /volatile check\(s\) not replicated: c2/)
+
+  let allVolatile = claimed([check({ volatile: true })])
+  allVolatile = observed(allVolatile, true, "a".repeat(64))
+  assert.equal(status(allVolatile), "PROBABLE")
+  allVolatile = observed(allVolatile, true, "a".repeat(64))
+  assert.equal(status(allVolatile), "VERIFIED")
+})
+
+test("only the last two runs can replicate", () => {
+  let entries = claimed()
+  entries = observed(entries, true, "a".repeat(64))
+  entries = observed(entries, true, "b".repeat(64))
+  entries = observed(entries, true, "a".repeat(64))
+  assert.equal(status(entries), "PROBABLE")
+  entries = observed(entries, true, "a".repeat(64))
+  assert.equal(status(entries), "VERIFIED")
+})
+
+test("volatile is validated and legacy checks carry no volatile key", () => {
+  assert.throws(() => claimed([check({ volatile: "yes" })]), /invalid volatile/)
+  const legacy = claimed()[0].checks[0]
+  assert.equal(Object.hasOwn(legacy, "volatile"), false)
+  const marked = claimed([check({ volatile: true })])[0].checks[0]
+  assert.equal(marked.volatile, true)
+})
+
+test("recorded acceptance ledgers still verify under the current rules", () => {
+  const dir = new URL("../docs/acceptance/", import.meta.url)
+  const files = readdirSync(dir).filter((name) => name.endsWith(".jsonl")).sort()
+  assert.ok(files.length >= 2)
+  for (const name of files) {
+    const parsed = parseJournal(readFileSync(new URL(name, dir), "utf8"))
+    assert.equal(parsed.chain.ok, true, name)
+    assert.equal(derive(project(parsed.entries)).status, "VERIFIED", name)
+  }
 })
