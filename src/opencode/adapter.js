@@ -302,7 +302,7 @@ export async function registerTruth(ctx, options = {}) {
 
   await ctx.agent.transform((editor) => {
     editor.update(REVIEWER_AGENT, (agent) => {
-      agent.description = "Independent reviewer for truth cases: reads a case, checks its evidence and records one review bound to the current claim. Read-only: cannot run checks, edit files, or use a shell."
+      agent.description = "Independent reviewer for truth cases: reads a case, checks its evidence and records one review bound to the current claim. Use it when a claim needs independent support to reach VERIFIED. Read-only: cannot run checks, edit files, or use a shell."
       agent.mode = "subagent"
       agent.hidden = true
       agent.system = REVIEWER_PROMPT
@@ -355,7 +355,7 @@ export async function registerTruth(ctx, options = {}) {
   await ctx.command.transform((editor) => {
     editor.add({
       name: "case",
-      description: "Open or inspect a truth case: /case <question> · show <id> · ledger [query] · waive · override · reanchor",
+      description: "Open or inspect a truth case: /case <question> · show <id> · ledger [query] · consent · waive · override · reanchor",
       execute: async (invocation) => {
         const text = String(invocation.prompt?.text ?? "").trim()
         const [verb, ...tokens] = text.split(/\s+/)

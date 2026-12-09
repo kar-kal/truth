@@ -82,11 +82,13 @@ async function withPlugin(fn, options = {}) {
   }
 }
 
-test("the adapter registers the tools and the reviewer agent", () => withPlugin(async ({ tools, agents }) => {
+test("the adapter registers the tools and the reviewer agent", () => withPlugin(async ({ tools, agents, commands }) => {
   assert.deepEqual([...tools.keys()].sort(), ["truth_case", "truth_claim", "truth_list", "truth_review", "truth_run", "truth_show"])
   assert.equal(agents.get(REVIEWER_AGENT).mode, "subagent")
   assert.equal(agents.get(REVIEWER_AGENT).hidden, true)
   assert.match(agents.get(REVIEWER_AGENT).system, /only the engine writes observations/)
+  assert.match(agents.get(REVIEWER_AGENT).description, /independent support to reach VERIFIED/)
+  assert.match(commands.get("case").description, /consent/)
   const rules = agents.get(REVIEWER_AGENT).permissions
   assert.ok(rules.some((rule) => rule.action === "*" && rule.effect === "deny"))
   assert.ok(rules.some((rule) => rule.action === "shell" && rule.effect === "deny"))
