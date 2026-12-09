@@ -151,3 +151,43 @@ test("a claim with a session needs an independent support review for VERIFIED", 
   entries = addReview(entries, { reviewer: "skeptic", verdict: "support", note: "other session", session: "ses_b" }, at)
   assert.equal(status(entries), "VERIFIED")
 })
+
+test("a waiver is bound to its claim and does not carry to the next claim", () => {
+  let entries = claimed()
+  entries = addCommand(entries, { command: "waive", waivedIds: ["c1"], reason: "not relevant now" }, at)
+  assert.deepEqual([...project(entries).waivedIds], ["c1"])
+  entries = addClaim(entries, { claim: "v2", checks: [check({ id: "c1", path: "package.json" }), check({ id: "c2", path: "tsconfig.json" })], origin: "human" }, at)
+  const projection = project(entries)
+  assert.deepEqual([...projection.waivedIds], [])
+  assert.deepEqual(projection.waivedChecks, [])
+})
+
+test("a legacy waiver without a digest binds to the claim current when it was issued", () => {
+  let entries = claimed()
+  entries = [...entries, { id: "K1", kind: "command", at, command: "waive", waivedIds: ["c1"], reason: "legacy" }]
+  assert.deepEqual([...project(entries).waivedIds], ["c1"])
+  entries = addClaim(entries, { claim: "v2", checks: [check()], origin: "human" }, at)
+  assert.deepEqual([...project(entries).waivedIds], [])
+})
+
+test("the journal rejects rows whose entries fail schema validation", () => {
+  const header = { id: "case-20261206-abc123", question: "q", createdAt: at }
+  const bad = { ...claimed()[0], claim: "" }
+  assert.throws(() => parseJournal(serializeJournal(header, [{ e: bad, h: "0".repeat(64) }])), /row 1 is invalid/)
+  const smuggled = { ...claimed()[0], status: "VERIFIED" }
+  assert.throws(() => parseJournal(serializeJournal(header, [{ e: smuggled, h: "0".repeat(64) }])), /row 1 is invalid/)
+})
+
+test("explicit optional check fields survive normalization as numbers", () => {
+  const entries = addClaim([], {
+    claim: "explicit optionals",
+    checks: [
+      { id: "c1", type: "command", command: "exit 3", expectedExit: 3 },
+      { id: "c2", type: "http", url: "http://127.0.0.1:9/", expectedStatus: 201 },
+    ],
+    origin: "human",
+  }, at)
+  const [command, http] = entries[0].checks
+  assert.equal(command.expectedExit, 3)
+  assert.equal(http.expectedStatus, 201)
+})

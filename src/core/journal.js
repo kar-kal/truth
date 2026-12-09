@@ -1,5 +1,6 @@
 // The case file format: one header line, then one hashed row per entry.
 import { verifyChain } from "./chain.js"
+import { validateEntry } from "./schema.js"
 
 export class JournalError extends Error {
   constructor(message, code = "CASE_MALFORMED") {
@@ -35,6 +36,17 @@ export function parseJournal(text) {
       throw new JournalError("row " + (index + 1) + " is not JSON")
     }
   })
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]
+    if (!row || typeof row !== "object" || Array.isArray(row) || !row.e || typeof row.h !== "string") {
+      throw new JournalError("row " + (index + 1) + " is malformed")
+    }
+    try {
+      validateEntry(row.e)
+    } catch (error) {
+      throw new JournalError("row " + (index + 1) + " is invalid: " + error.message)
+    }
+  }
   const chain = verifyChain(header, rows)
   return { header, rows, entries: rows.map((row) => row.e), chain }
 }

@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
+import { createServer } from "node:http"
 import { runCheck } from "../src/exec/checks.js"
 import { runCommand } from "../src/exec/sandbox.js"
 
@@ -76,4 +77,43 @@ test("command output is capped and marked as truncated", async () => {
   assert.equal(result.outputBytes, 300000)
   assert.ok(result.output.length < 200000)
   assert.match(result.output, /output truncated: 300000 bytes total/)
+})
+
+test("replication hashes bind the observed evidence, not only pass or fail", () => withDir(async (dir) => {
+  await writeFile(join(dir, "a.txt"), "stable pattern v1")
+  const contains = { id: "c1", type: "file-contains", path: "a.txt", pattern: "pattern", expect: "pass" }
+  const first = await runCheck(contains, { cwd: dir })
+  await writeFile(join(dir, "a.txt"), "a completely different body, same pattern")
+  const changed = await runCheck(contains, { cwd: dir })
+  assert.equal(first.ok, true)
+  assert.equal(changed.ok, true)
+  assert.notEqual(first.outputSha256, changed.outputSha256)
+  const again = await runCheck(contains, { cwd: dir })
+  assert.equal(changed.outputSha256, again.outputSha256)
+
+  const exists = { id: "c2", type: "file-exists", path: "a.txt", expect: "pass" }
+  const before = await runCheck(exists, { cwd: dir })
+  await writeFile(join(dir, "a.txt"), "a completely different body, same pattern, now longer")
+  const after = await runCheck(exists, { cwd: dir })
+  assert.notEqual(before.outputSha256, after.outputSha256)
+}))
+
+test("http response bodies are capped", async () => {
+  const server = createServer((request, response) => {
+    response.writeHead(200, { "content-type": "text/plain" })
+    response.end("x".repeat(2 * 1024 * 1024))
+  })
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  try {
+    const result = await runCheck(
+      { id: "h1", type: "http", url: "http://127.0.0.1:" + server.address().port + "/", expectedStatus: 200, expect: "pass" },
+      { cwd: process.cwd() },
+    )
+    assert.equal(result.ok, true)
+    assert.ok(result.output.length <= 1024 * 1024 + 100, "output capped near 1 MiB, got " + result.output.length)
+    assert.match(result.detail, /body truncated to 1 MiB/)
+  } finally {
+    server.closeAllConnections?.()
+    await new Promise((resolve) => server.close(resolve))
+  }
 })

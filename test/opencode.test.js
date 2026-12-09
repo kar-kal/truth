@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createServer } from "node:http"
@@ -11,6 +11,10 @@ function fakeContext(dir) {
   const agents = new Map()
   const commands = new Map()
   const prompts = []
+  const assertions = []
+  const sessionDirs = new Map()
+  const permissionState = { deny: false }
+  const permissionHooks = new Map()
   const ctx = {
     location: { directory: dir },
     tool: {
@@ -42,21 +46,37 @@ function fakeContext(dir) {
     },
     session: {
       prompt: async (input) => { prompts.push(input) },
+      get: async (input) => ({ location: { directory: sessionDirs.get(input.sessionID) ?? dir } }),
+    },
+    permission: {
+      hook: async (name, callback) => {
+        permissionHooks.set(name, callback)
+        return { dispose: async () => {} }
+      },
+      assert: async (input) => {
+        assertions.push(input)
+        if (permissionState.deny) {
+          const error = new Error("permission denied by test")
+          error.name = "Tool.Error"
+          throw error
+        }
+      },
     },
   }
-  return { ctx, tools, agents, commands, prompts }
+  return { ctx, tools, agents, commands, prompts, assertions, sessionDirs, permissionState, permissionHooks }
 }
 
-async function withPlugin(fn) {
+async function withPlugin(fn, options = {}) {
   const dir = await mkdtemp(join(tmpdir(), "truth-plugin-"))
   try {
     await writeFile(join(dir, "target.txt"), "content")
-    const { ctx, tools, agents, commands, prompts } = fakeContext(dir)
-    const dispose = await registerTruth(ctx)
+    const fake = fakeContext(dir)
+    const registerOptions = typeof options.register === "function" ? options.register(dir) : (options.register ?? {})
+    const dispose = await registerTruth(fake.ctx, registerOptions)
     try {
       return await fn({
-        dir, tools, agents, commands, prompts,
-        call: (name, input, context = { agent: "build", sessionID: "ses_test" }) => tools.get(name).execute(input, context),
+        dir, ...fake,
+        call: (name, input, context = { agent: "build", sessionID: "ses_test", messageID: "msg_test", id: "tool_test" }) => fake.tools.get(name).execute(input, context),
       })
     } finally {
       await dispose()
@@ -71,6 +91,14 @@ test("the adapter registers the tools and the reviewer agent", () => withPlugin(
   assert.equal(agents.get(REVIEWER_AGENT).mode, "subagent")
   assert.equal(agents.get(REVIEWER_AGENT).hidden, true)
   assert.match(agents.get(REVIEWER_AGENT).system, /only the engine writes observations/)
+  const rules = agents.get(REVIEWER_AGENT).permissions
+  assert.ok(rules.some((rule) => rule.action === "*" && rule.effect === "deny"))
+  assert.ok(rules.some((rule) => rule.action === "shell" && rule.effect === "deny"))
+  assert.ok(rules.some((rule) => rule.action === "edit" && rule.effect === "deny"))
+  assert.ok(rules.some((rule) => rule.action === "read" && rule.effect === "allow"))
+  assert.ok(rules.some((rule) => rule.action === "truth_show" && rule.effect === "allow"))
+  assert.ok(rules.some((rule) => rule.action === "truth_review" && rule.effect === "allow"))
+  assert.equal(rules.some((rule) => rule.action === "truth_run" && rule.effect === "allow"), false)
 }))
 
 test("a case reaches VERIFIED through the adapter, and a reviewer can challenge it", () => withPlugin(async ({ call }) => {
@@ -146,3 +174,58 @@ test("http checks need consent too", () => withPlugin(async ({ call, commands })
     await new Promise((resolve) => server.close(resolve))
   }
 }))
+
+test("runs ask the platform permission before touching files, and a denial propagates", () => withPlugin(async ({ call, dir, assertions, permissionState }) => {
+  const caseId = (await call("truth_case", { question: "does target.txt exist?" })).content
+  await call("truth_claim", { caseId, claim: "target.txt exists", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
+  await call("truth_run", { caseId })
+  const readAssert = assertions.find((entry) => entry.action === "read")
+  assert.ok(readAssert)
+  assert.deepEqual(readAssert.resources, [join(dir, "target.txt")])
+  assert.equal(readAssert.source.type, "tool")
+  permissionState.deny = true
+  await assert.rejects(call("truth_run", { caseId }), /permission denied by test/)
+  const shown = await call("truth_show", { caseId })
+  assert.match(shown.content, /run 1 ok/)
+  assert.doesNotMatch(shown.content, /run 3 ok/)
+}))
+
+test("cases are stored under the calling session's location", () => withPlugin(async ({ call, dir, sessionDirs }) => {
+  const other = await mkdtemp(join(tmpdir(), "truth-plugin-other-"))
+  try {
+    sessionDirs.set("ses_other", other)
+    const caseId = (await call("truth_case", { question: "where am I?" }, { agent: "build", sessionID: "ses_other" })).content
+    await stat(join(other, ".truth", "cases", caseId, "ledger.jsonl"))
+    await assert.rejects(stat(join(dir, ".truth", "cases", caseId, "ledger.jsonl")))
+  } finally {
+    await rm(other, { recursive: true, force: true })
+  }
+}))
+
+test("plugin options root redirects the case store", () => withPlugin(async ({ call, dir }) => {
+  const caseId = (await call("truth_case", { question: "custom root" })).content
+  await stat(join(dir, "elsewhere", "cases", caseId, "ledger.jsonl"))
+  await assert.rejects(stat(join(dir, ".truth", "cases", caseId, "ledger.jsonl")))
+}, { register: (dir) => ({ root: join(dir, "elsewhere") }) }))
+
+test("the permission hook forces a live ask for truth_execute over a default allow", () => withPlugin(async ({ permissionHooks }) => {
+  const hook = permissionHooks.get("evaluate")
+  assert.ok(hook)
+  const allowed = { action: "truth_execute", effect: "allow", resources: ["exit 0"] }
+  hook(allowed)
+  assert.equal(allowed.effect, "ask")
+  assert.match(allowed.message, /live approval/)
+  const asked = { action: "truth_execute", effect: "ask" }
+  hook(asked)
+  assert.equal(asked.effect, "ask")
+  const denied = { action: "truth_execute", effect: "deny" }
+  hook(denied)
+  assert.equal(denied.effect, "deny")
+  const other = { action: "read", effect: "allow" }
+  hook(other)
+  assert.equal(other.effect, "allow")
+}))
+
+test("options.commandPrompt=false skips the permission hook", () => withPlugin(async ({ permissionHooks }) => {
+  assert.equal(permissionHooks.has("evaluate"), false)
+}, { register: { commandPrompt: false } }))

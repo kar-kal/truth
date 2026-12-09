@@ -113,6 +113,6 @@ export function addCommand(entries, input, at) {
     reason: input.reason,
     ...(input.waivedIds ? { waivedIds: [...input.waivedIds] } : {}),
     ...(input.reviewId ? { reviewId: input.reviewId } : {}),
-    ...(input.command === "consent" ? { claimDigest: projection.claimDigest } : {}),
+    ...((input.command === "consent" || input.command === "waive") ? { claimDigest: projection.claimDigest } : {}),
   })]
 }

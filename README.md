@@ -17,6 +17,8 @@ observations alone. The model never writes a status or an observation.
 
 A ledger that no longer matches its anchor cannot reach `VERIFIED`: it is capped at `PROBABLE`.
 
+Replication compares evidence hashes, not only outcomes. For file checks the output hash (formula `hashV: 2`) covers the observed content or metadata, so a file that changed while still passing does not replicate. Observations recorded before that formula change keep their recorded hashes and remain valid; run the checks twice after upgrading to replicate under the new formula.
+
 ## Checks
 
 A claim carries a non-empty list of checks. Each check has an `id`, a `type`, and an
@@ -33,7 +35,7 @@ optional `expect` (`pass`, the default, or `fail` for an adversarial check).
 `command` and `http` checks are executed only after a human records a consent for
 the current claim (`truth consent <caseID> --reason <text>` or `/case consent ...`);
 `command` checks additionally need `--allow-command`. A new claim invalidates the
-consent. Command output kept by the engine is capped at 128 KiB and marked truncated.
+consent. Command output kept by the engine is capped at 128 KiB and marked truncated. HTTP response bodies are capped at 1 MiB, also marked truncated.
 
 ## Install as an OpenCode plugin
 
@@ -73,10 +75,17 @@ git push origin 'refs/truth/anchors/*:refs/truth/anchors/*'
 - Every row hashes the previous row; the head is anchored outside the case file.
 - A claim's content digest binds reviews; changing the claim makes old reviews stale.
 - Human corrections (`waive`, `override`, `reanchor`) are appended commands with a
-  reason, never edits.
+  reason, never edits. `waive` and `consent` bind the claim digest they were issued
+  under, so a waiver for one claim never silently applies to the next; legacy
+  waivers without a digest bind to the claim that was current when issued.
 - Observations are produced by the executor, not by the model.
 - A claim recorded with a session (the plugin always records one) needs an independent
   support review for `VERIFIED`: the reviewer's session must differ from the claim's.
+- The `truth-reviewer` agent is restricted by platform permissions (read-only tools
+  plus `truth_show`/`truth_review`), and `truth_run` asserts platform permissions
+  (`read` for file checks, `webfetch` for http, `truth_execute` for command)
+  before touching files, network, or a shell. Cases are stored under each calling
+  session's location, not the plugin's load location.
 
 ## OpenCode integration
 
@@ -95,11 +104,35 @@ The plugin also registers a `/case` command:
 Tool runs receive the session's abort signal, so stopping a session kills a running
 command check.
 
+## Configuration
+
+Plugin options use the V2 object form in `opencode.jsonc`:
+
+```jsonc
+{
+  "plugins": [
+    { "package": "<truth plugin spec>", "options": { "anchor": "git" } }
+  ]
+}
+```
+
+`anchor` is `sidecar` (default) or `git`; `root` overrides the `.truth` directory.
+
+Ledger consent always gates command/http checks inside the plugin. For command
+checks the plugin also registers a permission `evaluate` hook that turns the
+default broad allow for its `truth_execute` action into a live `ask` prompt at run
+time; an explicit configured `deny` for `truth_execute` remains final and blocks
+the run. File and http asserts follow your normal `read`/`webfetch` rules. Set
+`"commandPrompt": false` in the plugin options to opt out of the live prompt
+(ledger consent still applies).
+
 ## Known limits
 
 - The anchor lives on the same machine; an attacker who rewrites both the ledger and
   the anchor is not detected.
 - `command` checks run with the user's permissions; there is no OS sandbox in v1.
 - Replication is a second engine run, not a second environment.
-- Reviewer independence is institutional, not cognitive.
+- Reviewer independence is institutional, not cognitive. The reviewer agent's tool
+  permissions are plugin-declared and can be overridden by user config; the in-plugin
+  agent check remains as a second line.
 - Multi-user concurrency is only covered by the per-case lock.

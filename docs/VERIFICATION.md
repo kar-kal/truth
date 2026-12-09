@@ -4,7 +4,7 @@ What has been run against the real engine, and what it proves.
 
 ## Local suite
 
-`node --test test/*.test.js` · 42 tests · core, executor, store (including concurrent
+`node --test test/*.test.js` · 58 tests · core, executor, store (including concurrent
 appends and the git anchor), CLI, property invariants, red team, architecture guards.
 
 ## Runtime acceptance
@@ -52,6 +52,49 @@ OpenCode v2.4.5, plugin reloaded from `main` after `1a7af8d`, case
 
 The raw ledger is
 [`acceptance/case-20261206-f11e7b.jsonl`](acceptance/case-20261206-f11e7b.jsonl).
+
+## Runtime acceptance for the permission/location tightening
+
+OpenCode v2.5.0, standalone private server with an isolated config home, local plugin
+directory loaded (entrypoint verified in the server log), case `case-20261209-9f5481`,
+2026-12-09:
+
+- Question: does target.txt contain hello?
+- Checks: `c1` file-contains target.txt `hello`.
+- Steps: two `truth_run` executions (new `hashV: 2` evidence hashes, detail
+  `pattern found at byte offset 0`), then the hidden `truth-reviewer` subagent was
+  launched by name, checked the file with its read tools, and recorded a support
+  review. Final derived status: `VERIFIED`, chain `match` (4 entries).
+
+The raw ledger is
+[`acceptance/case-20261209-9f5481.jsonl`](acceptance/case-20261209-9f5481.jsonl).
+
+Operational note: when the `github:kar-kal/truth` plugin is already installed
+globally, a local-directory entry with the same plugin id is deduplicated to the
+installed copy (observed in the server log), so acceptance of local changes needs an
+isolated config such as the standalone run above.
+
+## Permission probes (real runtime, isolated config)
+
+OpenCode v2.5.0 standalone, local plugin, 2026-12-09.
+
+Live prompt for command checks: a case with a consented command check
+(`printf ran >> marker.txt`) was run headlessly once. The server log/output showed
+`permission requested: truth_execute (printf ran >> marker.txt); auto-rejecting`,
+the tool call failed closed, `marker.txt` was never created, and no observation was
+appended. In an interactive client the same request waits for the human's decision.
+
+Reviewer restrictions: the `truth-reviewer` subagent was tasked to actually invoke
+shell, write, and `truth_run` before reviewing (case `case-20261209-ba33cd`). Its
+session record shows tool calls only to `truth_show`, `read`, and `truth_review`:
+the denied tools are not exposed to the reviewer session at all, `probe.txt` was
+never created, and the legitimate review completed (`VERIFIED`). The raw ledger is
+[`acceptance/case-20261209-ba33cd.jsonl`](acceptance/case-20261209-ba33cd.jsonl).
+
+Found while probing: `validateCheck` normalized explicitly supplied
+`expectedExit`/`expectedStatus` to the validator function instead of the number
+(JSON serialization then dropped the field). Fixed with a regression test; the new
+read-path entry validation is what surfaced it at write time.
 
 ## Found during acceptance
 

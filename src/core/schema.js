@@ -48,7 +48,7 @@ export function validateCheck(check) {
   const normalized = { id: check.id, type: check.type, expect: check.expect ?? "pass" }
   if (check.timeoutMs !== undefined) normalized.timeoutMs = check.timeoutMs
   for (const key of Object.keys(spec.required)) normalized[key] = check[key]
-  for (const [key, value] of Object.entries(spec.optional)) if (check[key] !== undefined) normalized[key] = value
+  for (const key of Object.keys(spec.optional)) if (check[key] !== undefined) normalized[key] = check[key]
   if (normalized.type === "command" && normalized.expectedExit === undefined) normalized.expectedExit = 0
   if (normalized.type === "http" && normalized.expectedStatus === undefined) normalized.expectedStatus = 200
   return normalized
@@ -115,6 +115,7 @@ export function validateEntry(entry) {
   for (const [key, test] of Object.entries(spec.optional)) {
     if (entry[key] !== undefined && !test(entry[key])) throw new SchemaError(entry.kind + ": invalid " + key)
   }
+  if (entry.kind === "claim") for (const check of entry.checks) validateCheck(check)
   if (entry.kind === "command") validateCommand(entry)
   return entry
 }
@@ -125,7 +126,9 @@ function validateCommand(entry) {
   if (entry.command === "waive" && entry.reviewId) throw new SchemaError("command waive: reviewId is not allowed")
   if (entry.command === "override" && entry.waivedIds) throw new SchemaError("command override: waivedIds is not allowed")
   if (entry.command === "consent" && !entry.claimDigest) throw new SchemaError("command consent: missing claimDigest")
-  if (entry.command !== "consent" && entry.claimDigest) throw new SchemaError("command " + entry.command + ": claimDigest is not allowed")
+  if ((entry.command === "override" || entry.command === "reanchor") && entry.claimDigest) throw new SchemaError("command " + entry.command + ": claimDigest is not allowed")
+  if (entry.command === "consent" && (entry.waivedIds || entry.reviewId)) throw new SchemaError("command consent: waivedIds/reviewId are not allowed")
+  if (entry.command === "reanchor" && (entry.waivedIds || entry.reviewId)) throw new SchemaError("command reanchor: waivedIds/reviewId are not allowed")
 }
 
 export function claimDigest(claim) {

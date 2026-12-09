@@ -8,7 +8,7 @@ export function project(entries) {
   const reviews = []
   const commands = []
   const byId = new Map()
-  const waivedIds = new Set()
+  const waiveDigests = [] // { ids, digest } - a waiver binds to one claim digest, like consent
   const overriddenReviewIds = new Set()
   let latestClaim = null
 
@@ -27,7 +27,10 @@ export function project(entries) {
         break
       case "command":
         commands.push(entry)
-        for (const id of entry.waivedIds ?? []) waivedIds.add(id)
+        if (entry.command === "waive" && entry.waivedIds) {
+          // Legacy waivers carry no digest: they bind to the claim that was latest when issued.
+          waiveDigests.push({ ids: entry.waivedIds, digest: entry.claimDigest ?? (latestClaim ? claimDigest(latestClaim) : null) })
+        }
         if (entry.command === "override" && entry.reviewId) overriddenReviewIds.add(entry.reviewId)
         break
       default:
@@ -61,6 +64,7 @@ export function project(entries) {
     if (matched) replicatedChecks.push(check)
   }
 
+  const waivedIds = new Set(waiveDigests.filter((record) => record.digest && record.digest === currentDigest).flatMap((record) => record.ids))
   const consentDigests = new Set(commands.filter((entry) => entry.command === "consent" && entry.claimDigest).map((entry) => entry.claimDigest))
   const commandConsent = Boolean(currentDigest) && consentDigests.has(currentDigest)
   const claimSession = latestClaim?.session ?? null
