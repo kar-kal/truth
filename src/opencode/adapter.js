@@ -7,7 +7,7 @@ import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
-import { renderCase } from "../render/case.js"
+import { checkFields, renderCase } from "../render/case.js"
 
 export const REVIEWER_AGENT = "truth-reviewer"
 
@@ -203,6 +203,7 @@ export async function registerTruth(ctx, options = {}) {
               outputSha256: outcome.outputSha256,
               ...(blob ? { blob: blob.ref } : {}),
               durationMs: outcome.durationMs,
+              expectedClaimDigest: projection.claimDigest,
             }, nowIso())
           }
           return list
@@ -392,7 +393,7 @@ export async function registerTruth(ctx, options = {}) {
                 const { projection } = await describe(caseId, directory)
                 const external = (projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
                 await respond(invocation, "consenting to: " + (external.length
-                  ? external.map((check) => check.id + " " + check.type).join(", ")
+                  ? external.map((check) => check.id + " " + check.type + " " + checkFields(check)).join(", ")
                   : "no external checks on the current claim"))
                 input = { command: "consent", reason }
               } else {

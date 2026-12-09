@@ -13,6 +13,27 @@ export function cleanEnv(env = process.env) {
 
 const MAX_OUTPUT_BYTES = 128 * 1024
 
+// Kill the whole process group, not only the shell: a timed-out command's
+// grandchildren (background jobs, servers it spawned) must not outlive it.
+function killTree(child) {
+  if (!child.pid) {
+    try { child.kill("SIGKILL") } catch { /* already gone */ }
+    return
+  }
+  if (process.platform === "win32") {
+    try {
+      const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore" })
+      killer.unref?.()
+    } catch { /* already gone */ }
+    return
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL")
+  } catch {
+    try { child.kill("SIGKILL") } catch { /* already gone */ }
+  }
+}
+
 export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env, signal }) {
   return new Promise((resolve) => {
     if (signal?.aborted) {
@@ -36,15 +57,15 @@ export function runCommand({ command, cwd, timeoutMs = 30_000, env = process.env
       captured += take.length
       if (take.length < chunk.length) truncated = true
     }
-    const child = spawn("sh", ["-c", command], { cwd, env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"] })
+    const child = spawn("sh", ["-c", command], { cwd, env: cleanEnv(env), stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32" })
     const onAbort = () => {
       aborted = true
-      child.kill("SIGKILL")
+      killTree(child)
     }
     signal?.addEventListener("abort", onAbort, { once: true })
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill("SIGKILL")
+      killTree(child)
     }, timeoutMs)
     const finish = (result) => {
       clearTimeout(timer)

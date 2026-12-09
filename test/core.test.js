@@ -249,3 +249,15 @@ test("recorded acceptance ledgers still verify under the current rules", () => {
     assert.equal(derive(project(parsed.entries)).status, "VERIFIED", name)
   }
 })
+
+test("an observation can require the claim digest it was executed against", () => {
+  const first = claimed()
+  const digest = project(first).claimDigest
+  const ok = addObservation(first, { checkId: "c1", ok: true, detail: "x", outputSha256: "a".repeat(64), expectedClaimDigest: digest }, at)
+  assert.equal(ok.length, 2)
+  const changed = addClaim(first, { claim: "changed", checks: [check()], origin: "human" }, at)
+  assert.throws(
+    () => addObservation(changed, { checkId: "c1", ok: true, detail: "x", expectedClaimDigest: digest }, at),
+    /claim changed while its checks were running/,
+  )
+})

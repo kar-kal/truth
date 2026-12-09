@@ -229,3 +229,10 @@ test("the permission hook forces a live ask for truth_execute over a default all
 test("options.commandPrompt=false skips the permission hook", () => withPlugin(async ({ permissionHooks }) => {
   assert.equal(permissionHooks.has("evaluate"), false)
 }, { register: { commandPrompt: false } }))
+
+test("the /case consent prompt names the full command", () => withPlugin(async ({ call, commands, prompts }) => {
+  const caseId = (await call("truth_case", { question: "exit 0" })).content
+  await call("truth_claim", { caseId, claim: "exit 0 succeeds", checks: [{ id: "c1", type: "command", command: "exit 0" }] })
+  await commands.get("case").execute({ sessionID: "ses_human", prompt: { text: "consent " + caseId + " --reason run the test" }, delivery: "queue" })
+  assert.ok(prompts.some((prompt) => /command="exit 0"/.test(prompt.text)))
+}))

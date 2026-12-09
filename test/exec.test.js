@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, writeFile, rm } from "node:fs/promises"
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { createHash } from "node:crypto"
@@ -112,6 +112,41 @@ test("http response bodies are capped", async () => {
     assert.equal(result.ok, true)
     assert.ok(result.output.length <= 1024 * 1024 + 100, "output capped near 1 MiB, got " + result.output.length)
     assert.match(result.detail, /body truncated to 1 MiB/)
+  } finally {
+    server.closeAllConnections?.()
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test("a timeout kills grandchildren, not only the shell", { skip: process.platform === "win32" }, () => withDir(async (dir) => {
+  const result = await runCommand({ command: "sleep 30 & echo $! > gc.pid; wait", cwd: dir, timeoutMs: 300 })
+  assert.equal(result.timedOut, true)
+  const pid = Number(await readFile(join(dir, "gc.pid"), "utf8"))
+  assert.ok(pid > 1)
+  let alive = true
+  try { process.kill(pid, 0) } catch { alive = false }
+  if (alive) { try { process.kill(pid, "SIGKILL") } catch { /* cleaned up */ } }
+  assert.equal(alive, false)
+}))
+
+test("http checks observe the redirect response itself", async () => {
+  const server = createServer((request, response) => {
+    if (request.url === "/redir") {
+      response.writeHead(302, { location: "/target" })
+      response.end("elsewhere")
+    } else {
+      response.writeHead(200)
+      response.end("target")
+    }
+  })
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
+  try {
+    const url = "http://127.0.0.1:" + server.address().port + "/redir"
+    const followed = await runCheck({ id: "h1", type: "http", url, expectedStatus: 200, expect: "pass" }, { cwd: process.cwd() })
+    assert.equal(followed.ok, false)
+    assert.match(followed.detail, /HTTP 302/)
+    const explicit = await runCheck({ id: "h1", type: "http", url, expectedStatus: 302, expect: "pass" }, { cwd: process.cwd() })
+    assert.equal(explicit.ok, true)
   } finally {
     server.closeAllConnections?.()
     await new Promise((resolve) => server.close(resolve))

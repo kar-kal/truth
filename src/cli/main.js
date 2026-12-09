@@ -6,7 +6,7 @@ import { project } from "../core/projection.js"
 import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
-import { renderCase, renderPacket } from "../render/case.js"
+import { checkFields, renderCase, renderPacket } from "../render/case.js"
 
 export class UsageError extends Error {}
 
@@ -146,6 +146,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
               outputSha256: result.outputSha256,
               ...(blob ? { blob: blob.ref } : {}),
               durationMs: result.durationMs,
+              expectedClaimDigest: before.projection.claimDigest,
             }, nowIso())
           }
           return next
@@ -187,6 +188,15 @@ export async function main(argv = process.argv.slice(2), io = {}) {
           try {
             const loaded = await store.read(id)
             const key = loaded.chain.state === "match" ? "ok" : loaded.chain.state
+            if (key === "ok") {
+              const blobs = await store.verifyBlobs(id)
+              if (!blobs.ok) {
+                counts.unreadable += 1
+                const problem = blobs.problems[0]
+                stdout(id + " · unreadable · blob " + problem.id + " " + problem.problem + " (" + problem.ref + ")")
+                continue
+              }
+            }
             counts[key] += 1
             stdout(id + " · " + key + " · " + loaded.header.question)
           } catch (error) {
@@ -221,7 +231,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
         if (typeof flags.reason !== "string") throw new UsageError("consent needs --reason")
         const before = await describe(caseId)
         const external = (before.projection.latestClaim?.checks ?? []).filter((check) => check.type === "command" || check.type === "http")
-        stdout("consenting to: " + (external.length ? external.map((check) => check.id + " " + check.type).join(", ") : "no external checks on the current claim"))
+        stdout("consenting to: " + (external.length ? external.map((check) => check.id + " " + check.type + " " + checkFields(check)).join(", ") : "no external checks on the current claim"))
         const loaded = await store.append(caseId, "cli:consent", (entries) =>
           addCommand(entries, { command: "consent", reason: flags.reason }, nowIso()))
         const projection = project(loaded.entries)

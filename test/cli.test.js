@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { fileURLToPath } from "node:url"
@@ -125,6 +125,30 @@ test("TRUTH_ANCHOR=git stores the anchor in a git ref", async () => {
     const doctor = await run(["doctor"])
     assert.equal(doctor.code, 0)
     assert.match(doctor.stdout, /ok 1/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("consent names the full command and doctor verifies evidence blobs", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-cli-"))
+  try {
+    const run = cli(dir)
+    const init = await run(["init", "does the command print evidence?"])
+    const id = init.stdout.trim()
+    await run(["claim", id, "prints evidence", "--check", JSON.stringify({ id: "c1", type: "command", command: "printf evidence" })])
+    const consent = await run(["consent", id, "--reason", "run it"])
+    assert.match(consent.stdout, /command="printf evidence"/)
+    const ran = await run(["run", id, "--allow-command"])
+    assert.match(ran.stdout, /run 1 ok/)
+    const healthy = await run(["doctor"])
+    assert.equal(healthy.code, 0, healthy.stdout + healthy.stderr)
+    const blobsDir = join(dir, ".truth", "cases", id, "blobs")
+    const [blobName] = await readdir(blobsDir)
+    await writeFile(join(blobsDir, blobName), "tampered")
+    const sick = await run(["doctor"])
+    assert.equal(sick.code, 1)
+    assert.match(sick.stdout, /unreadable.*blob O1 corrupt/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

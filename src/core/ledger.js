@@ -50,6 +50,9 @@ export function addObservation(entries, input, at) {
   const projection = project(entries)
   const claim = projection.latestClaim
   if (!claim) throw new LedgerError("no claim to observe; record a claim first")
+  if (input.expectedClaimDigest && input.expectedClaimDigest !== projection.claimDigest) {
+    throw new LedgerError("the claim changed while its checks were running; nothing was recorded - run again")
+  }
   const check = claim.checks.find((candidate) => candidate.id === input.checkId)
   if (!check) throw new LedgerError("check " + input.checkId + " is not part of the latest claim " + claim.id)
   if (typeof input.ok !== "boolean") throw new LedgerError("an observation needs the boolean ok (whether the expectation was met)")

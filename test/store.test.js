@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { execFile } from "node:child_process"
 import { caseStore, gitHeadStore } from "../src/store/casestore.js"
-import { addClaim, addCommand } from "../src/core/ledger.js"
+import { addClaim, addCommand, addObservation } from "../src/core/ledger.js"
 import { parseJournal, serializeJournal } from "../src/core/journal.js"
 import { genesisHash, rowHash } from "../src/core/chain.js"
 
@@ -107,3 +107,41 @@ test("the git anchor lives outside the case file and detects a rewritten ledger"
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("a slow append keeps its lock past the lease via heartbeat", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "truth-store-lock-"))
+  try {
+    const store = caseStore({ root: join(dir, ".truth"), lock: { leaseMs: 80, waitMs: 3000, pollMs: 10 } })
+    const { id } = await store.create("slow lock")
+    await store.append(id, "test", makeClaim())
+    const slow = store.append(id, "slow", (entries) => new Promise((resolve) => {
+      setTimeout(() => resolve(makeClaim("slow claim")(entries)), 300)
+    }))
+    const next = store.append(id, "next", makeClaim("next claim"))
+    await Promise.all([slow, next])
+    const loaded = await store.read(id)
+    assert.equal(loaded.entries.length, 3)
+    assert.equal(loaded.chain.ok, true)
+    assert.equal(loaded.chain.state, "match")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("verifyBlobs reports corrupt and missing evidence blobs", () => withStore(async (store) => {
+  const { id } = await store.create("blob verify")
+  const blob = await store.writeBlob(id, "evidence")
+  await store.append(id, "test", (entries) => {
+    const claimedEntries = makeClaim()(entries)
+    return addObservation(claimedEntries, { checkId: "c1", ok: true, detail: "ran", outputSha256: "a".repeat(64), blob: blob.ref }, at)
+  })
+  assert.deepEqual(await store.verifyBlobs(id), { ok: true, problems: [] })
+  const blobFile = join(store.root, "cases", id, "blobs", blob.sha256)
+  await writeFile(blobFile, "tampered")
+  let result = await store.verifyBlobs(id)
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.problems, [{ id: "O1", ref: blob.ref, problem: "corrupt" }])
+  await unlink(blobFile)
+  result = await store.verifyBlobs(id)
+  assert.deepEqual(result.problems, [{ id: "O1", ref: blob.ref, problem: "missing" }])
+}))

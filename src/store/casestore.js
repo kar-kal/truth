@@ -1,8 +1,8 @@
 // The case store: one directory per case, an append-only hashed journal, a per-case
 // lock and a chain-head anchor kept outside the case file. Every append re-reads and
 // verifies before it writes.
-import { mkdir, readFile, writeFile, rename, readdir, rm, stat } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdir, open, readFile, rename, readdir, rm, stat, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 import { createHash, randomBytes } from "node:crypto"
 import { execFile } from "node:child_process"
 import { parseJournal, serializeJournal, JournalError } from "../core/journal.js"
@@ -18,6 +18,33 @@ export class CaseError extends Error {
 
 const CASE_ID = /^case-\d{8}-[a-z0-9]{6}$/
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function fsyncDir(dir) {
+  try {
+    const handle = await open(dir, "r")
+    try { await handle.sync() } finally { await handle.close() }
+  } catch { /* some platforms cannot fsync directories */ }
+}
+
+// One atomic publish path (tmp + fsync + rename + dir fsync) for the ledger,
+// the sidecar anchor, and lock meta refreshes: a crash never leaves a torn file.
+async function writeAtomic(path, content) {
+  const tmp = path + ".tmp-" + process.pid + "-" + randomBytes(4).toString("hex")
+  try {
+    const handle = await open(tmp, "w", 0o600)
+    try {
+      await handle.writeFile(content)
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    await rename(tmp, path)
+  } catch (error) {
+    await rm(tmp, { force: true }).catch(() => {})
+    throw error
+  }
+  await fsyncDir(dirname(path))
+}
 
 export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }) {
   const casesDir = join(root, "cases")
@@ -46,15 +73,32 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
     while (true) {
       const pending = lockPath + ".tmp-" + process.pid + "-" + randomBytes(4).toString("hex")
       await mkdir(pending, { recursive: true })
-      const meta = { owner, pid: process.pid, leaseUntil: now() + lockOptions.leaseMs }
+      const token = randomBytes(8).toString("hex")
+      const meta = { owner, pid: process.pid, token, leaseUntil: now() + lockOptions.leaseMs }
       await writeFile(join(pending, "meta.json"), JSON.stringify(meta), { mode: 0o600 })
       try {
         await rename(pending, lockPath)
         let released = false
+        const heartbeatMs = Math.max(10, Math.floor(lockOptions.leaseMs / 3))
+        const heartbeat = setInterval(() => {
+          void (async () => {
+            try {
+              const current = JSON.parse(await readFile(join(lockPath, "meta.json"), "utf8"))
+              if (current.token !== token) { clearInterval(heartbeat); return }
+              await writeAtomic(join(lockPath, "meta.json"), JSON.stringify({ ...meta, leaseUntil: now() + lockOptions.leaseMs }))
+            } catch { /* the holder may already have released */ }
+          })()
+        }, heartbeatMs)
+        heartbeat.unref?.()
         return {
           release: async () => {
             if (released) return
             released = true
+            clearInterval(heartbeat)
+            try {
+              const current = JSON.parse(await readFile(join(lockPath, "meta.json"), "utf8"))
+              if (current.token !== token) return
+            } catch { return }
             await rm(lockPath, { recursive: true, force: true }).catch(() => {})
           },
         }
@@ -125,9 +169,7 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
 
   async function save(loaded) {
     const text = serializeJournal(loaded.header, loaded.rows)
-    const tmp = join(loaded.dir, ".ledger.tmp-" + process.pid + "-" + randomBytes(4).toString("hex"))
-    await writeFile(tmp, text, { mode: 0o600 })
-    await rename(tmp, loaded.file)
+    await writeAtomic(loaded.file, text)
     await heads.set(loaded.id, { head: loaded.chain.head, count: loaded.entries.length })
   }
 
@@ -235,7 +277,28 @@ export function caseStore({ root, now = () => Date.now(), lock = {}, headStore }
     return readFile(join(dirOf(id), ref))
   }
 
-  return { root, casesDir, create, read, append, writeBlob, readBlob, listCaseIds, fileOf }
+  async function verifyBlobs(id) {
+    const loaded = await read(id)
+    if (!loaded) throw new CaseError("unknown case: " + id, "UNKNOWN_CASE")
+    const problems = []
+    for (const entry of loaded.entries) {
+      if (entry.kind !== "observation" || !entry.blob) continue
+      let buffer
+      try {
+        buffer = await readBlob(id, entry.blob)
+      } catch {
+        problems.push({ id: entry.id, ref: entry.blob, problem: "missing" })
+        continue
+      }
+      const actual = createHash("sha256").update(buffer).digest("hex")
+      if (actual !== entry.blob.slice("blobs/".length)) {
+        problems.push({ id: entry.id, ref: entry.blob, problem: "corrupt" })
+      }
+    }
+    return { ok: problems.length === 0, problems }
+  }
+
+  return { root, casesDir, create, read, append, writeBlob, readBlob, verifyBlobs, listCaseIds, fileOf }
 }
 // The default anchor: a sidecar file next to the case directory, outside the case file.
 export function sidecarHeadStore(anchorsDir) {
@@ -248,7 +311,7 @@ export function sidecarHeadStore(anchorsDir) {
     },
     async set(id, value) {
       await mkdir(anchorsDir, { recursive: true })
-      await writeFile(join(anchorsDir, id + ".json"), JSON.stringify(value) + "\n", { mode: 0o600 })
+      await writeAtomic(join(anchorsDir, id + ".json"), JSON.stringify(value) + "\n")
     },
   }
 }

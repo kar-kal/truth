@@ -112,7 +112,9 @@ export async function runCheck(check, { cwd, timeoutMs = 30_000, signal } = {}) 
         else signal.addEventListener("abort", onAbort, { once: true })
       }
       try {
-        const response = await fetch(check.url, { signal: controller.signal })
+        // Manual redirects: a check observes the declared URL's own response. To
+        // verify a redirect target, claim that URL directly (and consent to it).
+        const response = await fetch(check.url, { signal: controller.signal, redirect: "manual" })
         const chunks = []
         let captured = 0
         let truncated = false
