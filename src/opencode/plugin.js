@@ -5,5 +5,5 @@ import { registerTruth } from "./adapter.js"
 
 export default Plugin.define({
   id: "truth",
-  setup: (ctx) => registerTruth(ctx, ctx.options ?? {}),
+  setup: (ctx) => registerTruth(ctx, ctx.options),
 })

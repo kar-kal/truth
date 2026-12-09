@@ -72,15 +72,11 @@ async function withPlugin(fn, options = {}) {
     await writeFile(join(dir, "target.txt"), "content")
     const fake = fakeContext(dir)
     const registerOptions = typeof options.register === "function" ? options.register(dir) : (options.register ?? {})
-    const dispose = await registerTruth(fake.ctx, registerOptions)
-    try {
-      return await fn({
-        dir, ...fake,
-        call: (name, input, context = { agent: "build", sessionID: "ses_test", messageID: "msg_test", id: "tool_test" }) => fake.tools.get(name).execute(input, context),
-      })
-    } finally {
-      await dispose()
-    }
+    await registerTruth(fake.ctx, registerOptions)
+    return await fn({
+      dir, ...fake,
+      call: (name, input, context = { agent: "build", sessionID: "ses_test", messageID: "msg_test", id: "tool_test" }) => fake.tools.get(name).execute(input, context),
+    })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
