@@ -107,9 +107,12 @@ test("a case reaches VERIFIED through the adapter, and a reviewer can challenge 
   assert.match(second.content, /independent support review/)
   const reviewer = { agent: REVIEWER_AGENT, sessionID: "ses_reviewer" }
   const supported = await call("truth_review", { caseId, verdict: "support", note: "checked c1 against target.txt" }, reviewer)
-  assert.match(supported.content, /status: VERIFIED/)
+  assert.match(supported.content, /review recorded: R1/)
+  assert.doesNotMatch(supported.content, /status:/)
+  assert.match((await call("truth_show", { caseId })).content, /status: VERIFIED/)
   const challenged = await call("truth_review", { caseId, verdict: "challenge", note: "c1 only checks existence, not content" }, reviewer)
-  assert.match(challenged.content, /status: CONTESTED/)
+  assert.match(challenged.content, /review recorded: R2/)
+  assert.match((await call("truth_show", { caseId })).content, /status: CONTESTED/)
   const denied = await call("truth_run", { caseId }, reviewer)
   assert.match(denied.content, /Rejected: .*reviewer/)
   const mainAgentReview = await call("truth_review", { caseId, verdict: "support", note: "checked c1" }, { agent: "build", sessionID: "ses_test" })
@@ -231,4 +234,47 @@ test("the /case consent prompt names the full command", () => withPlugin(async (
   await call("truth_claim", { caseId, claim: "exit 0 succeeds", checks: [{ id: "c1", type: "command", command: "exit 0" }] })
   await commands.get("case").execute({ sessionID: "ses_human", prompt: { text: "consent " + caseId + " --reason run the test" }, delivery: "queue" })
   assert.ok(prompts.some((prompt) => /command="exit 0"/.test(prompt.text)))
+}))
+
+test("truth_show returns a blind packet to the reviewer and the full case to others", () => withPlugin(async ({ call }) => {
+  const caseId = (await call("truth_case", { question: "does target.txt exist?" })).content
+  await call("truth_claim", { caseId, claim: "target.txt exists", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
+  await call("truth_run", { caseId })
+  const reviewer = { agent: REVIEWER_AGENT, sessionID: "ses_reviewer" }
+  const blind = await call("truth_show", { caseId }, reviewer)
+  assert.match(blind.content, /BLIND REVIEW PACKET/)
+  assert.match(blind.content, /claimDigest: [0-9a-f]{64}/)
+  assert.doesNotMatch(blind.content, /status:/)
+  assert.doesNotMatch(blind.content, /reviews:/)
+  assert.match(blind.content, /truth_review/)
+  const full = await call("truth_show", { caseId })
+  assert.match(full.content, /status: PROBABLE/)
+  assert.match(full.content, /claimDigest: [0-9a-f]{64}/)
+}))
+
+test("a review pinned to a stale claim digest is rejected", () => withPlugin(async ({ call }) => {
+  const caseId = (await call("truth_case", { question: "does target.txt exist?" })).content
+  await call("truth_claim", { caseId, claim: "target.txt exists", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
+  const reviewer = { agent: REVIEWER_AGENT, sessionID: "ses_reviewer" }
+  const blind = await call("truth_show", { caseId }, reviewer)
+  const stale = blind.content.match(/claimDigest: ([0-9a-f]{64})/)[1]
+  await call("truth_claim", { caseId, claim: "target.txt changed", checks: [{ id: "c1", type: "file-exists", path: "target.txt" }] })
+  const rejected = await call("truth_review", { caseId, verdict: "support", note: "looked at the old claim", claimDigest: stale }, reviewer)
+  assert.match(rejected.content, /Rejected: .*stale/)
+  const accepted = await call("truth_review", { caseId, verdict: "support", note: "looked at the current claim" }, reviewer)
+  assert.match(accepted.content, /review recorded: R1/)
+  assert.doesNotMatch(accepted.content, /status:/)
+}))
+
+test("reviewer and investigation prompts carry the current rules", () => withPlugin(async ({ agents, commands, prompts }) => {
+  const system = agents.get(REVIEWER_AGENT).system
+  assert.match(system, /blind packet/)
+  assert.match(system, /Support only if/)
+  assert.match(system, /claimDigest/)
+  const command = commands.get("case")
+  await command.execute({ sessionID: "ses_human", prompt: { text: "does target.txt exist?" }, delivery: "queue" })
+  const investigation = prompts.at(-1).text
+  assert.match(investigation, /never execute checks yourself via shell/)
+  assert.match(investigation, /last two runs must agree/)
+  assert.match(investigation, /independent support to reach VERIFIED/)
 }))

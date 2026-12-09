@@ -34,7 +34,7 @@ export function renderCase(loaded, projection, result) {
   const claim = projection.latestClaim
   if (claim) {
     lines.push("claim " + claim.id + " (" + claim.origin + "): " + claim.claim)
-    lines.push("K: " + projection.claimDigest)
+    lines.push("claimDigest: " + projection.claimDigest)
     lines.push("checks:")
     for (const check of claim.checks) {
       lines.push("  " + check.id + " " + check.type + " expect=" + check.expect + checkMarker(projection, check) + " " + checkFields(check))
@@ -59,14 +59,14 @@ export function renderCase(loaded, projection, result) {
 
 // What a reviewer sees: the claim, its checks and the observations. No origin, no
 // status, no other reviews, no commands.
-export function renderPacket(loaded, projection) {
+export function renderPacket(loaded, projection, recordHint = null) {
   const claim = projection.latestClaim
   if (!claim) throw new Error("the case has no claim to review")
   const lines = [
     "BLIND REVIEW PACKET · " + loaded.id,
     "question: " + loaded.header.question,
     "claim: " + claim.claim,
-    "K: " + projection.claimDigest,
+    "claimDigest: " + projection.claimDigest,
     "checks:",
   ]
   for (const check of claim.checks) {
@@ -76,6 +76,6 @@ export function renderPacket(loaded, projection) {
         + " · " + observation.detail + (observation.outputSha256 ? " · output " + observation.outputSha256.slice(0, 16) : ""))
     }
   }
-  lines.push("record a review: truth review " + loaded.id + " --reviewer <you> --verdict support|challenge --note <what you checked>")
+  lines.push(recordHint ?? ("record a review: truth review " + loaded.id + " --reviewer <you> --verdict support|challenge --note <what you checked>"))
   return lines.join("\n")
 }

@@ -14,11 +14,11 @@ export class UsageError extends Error {}
 const USAGE = [
   "truth init <question>",
   "truth claim <caseID> <claim> --check '<json>' [--check '<json>'] [--human]",
-  "truth run <caseID> [--allow-command]",
+  "truth run <caseID> [--allow-command]   (command/http need consent first)",
   "truth review <caseID> --reviewer <name> --verdict support|challenge --note <text>",
   "truth show <caseID>",
   "truth list",
-  "truth consent <caseID> --reason <text>   (allows command checks on the current claim)",
+  "truth consent <caseID> --reason <text>   (allows command/http checks on the current claim)",
   "truth waive <caseID> <checkID...> --reason <text>",
   "truth override <caseID> <reviewID> --reason <text>",
   "truth reanchor <caseID> --reason <text>",

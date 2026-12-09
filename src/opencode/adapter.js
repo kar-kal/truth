@@ -8,14 +8,15 @@ import { derive } from "../core/policy.js"
 import { addClaim, addCommand, addObservation, addReview } from "../core/ledger.js"
 import { runCheck } from "../exec/checks.js"
 import { planRun } from "../exec/runplan.js"
-import { externalChecksText, renderCase } from "../render/case.js"
+import { externalChecksText, renderCase, renderPacket } from "../render/case.js"
 
 export const REVIEWER_AGENT = "truth-reviewer"
 
 const REVIEWER_PROMPT = [
   "You are an independent reviewer for a truth case.",
-  "Read the case with truth_show, then check its evidence yourself with the read tools (read, glob, grep): open the referenced files. You have no shell, edit, or web access; permissions enforce this.",
-  "Record exactly one review with truth_review, bound to the current claim: verdict support or challenge, and a note naming what you checked.",
+  "truth_show returns a blind packet for you: claim, checks, and observations only - no status, no other reviews. Check the evidence yourself with the read tools (read, glob, grep): open the referenced files. You have no shell, edit, or web access; permissions enforce this.",
+  "Support only if the evidence you inspected matches the observations; challenge if it contradicts them or you could not verify a check.",
+  "Before recording, make sure claimDigest from the packet is unchanged, pass it to truth_review to pin your review to the version you read, and record exactly one review: verdict support or challenge, note naming what you checked.",
   "You may not record evidence or change the ledger; only the engine writes observations.",
 ].join("\n")
 
@@ -24,7 +25,7 @@ const CASE_HELP = [
   "/case show <caseID>       status, reasons, claim, checks, observations",
   "/case ledger [query]      list cases",
   "/case waive <caseID> <checkID...> --reason <text>",
-  "/case consent <caseID> --reason <text>   (allows command checks on the current claim)",
+  "/case consent <caseID> --reason <text>   (allows command/http checks on the current claim)",
   "/case override <caseID> <reviewID> --reason <text>",
   "/case reanchor <caseID> --reason <text>",
 ].join("\n")
@@ -35,9 +36,9 @@ function investigationPrompt(caseId, question) {
     "question: " + question,
     "",
     "Investigate it with the truth tools:",
-    "1. truth_claim: state the claim and the checks that would decide it (file-exists, file-sha256, file-contains, command, http; expect: \"fail\" for a counterexample check).",
-    "2. truth_run: the engine executes the checks and records the observations.",
-    "3. For a consequential claim, run the checks again to replicate them, and ask the truth-reviewer subagent to review the case.",
+    "1. truth_claim: state the claim and the checks that would decide it (types and fields per the truth_claim description; expect: \"fail\" for a counterexample check).",
+    "2. truth_run: the engine executes the checks and records the observations. Command/http checks need the human's recorded consent first (/case consent) and allowCommand:true; if a run is rejected for consent or permission, stop and tell the user - never execute checks yourself via shell.",
+    "3. Run truth_run again so every check is replicated (last two runs must agree), then ask the truth-reviewer subagent to review the case. Plugin-recorded claims need that independent support to reach VERIFIED.",
     "4. truth_show: report the derived status and its reasons.",
     "Never state a status yourself: the ledger derives it.",
   ].join("\n")
@@ -131,7 +132,7 @@ export async function registerTruth(ctx, options = {}) {
     },
     {
       name: "claim",
-      description: "Record a claim with the checks that would decide it. The engine runs the checks; the model cannot record an observation or a status.",
+      description: "Record a claim with the checks that would decide it. Recording does not run them: follow with truth_run. The model cannot record an observation or a status. Check: {id, type (file-exists|file-sha256|file-contains|command|http), expect (pass|fail), timeoutMs?, volatile?} plus path (file-*), pattern (file-contains), sha256 (file-sha256), command+expectedExit (command), url+expectedStatus (http); volatile only when output legitimately varies and is reviewer-visible.",
       input: schema({
         caseId: { type: "string" },
         claim: { type: "string" },
@@ -148,7 +149,7 @@ export async function registerTruth(ctx, options = {}) {
     },
     {
       name: "run",
-      description: "Execute the checks of the latest claim and record the engine's observations. Command checks run only with allowCommand: true.",
+      description: "Execute the checks of the latest claim and record the engine's observations. Command checks run only with allowCommand: true, and command/http checks only after a recorded human consent; a run may prompt the user for permission. Run twice so every check replicates (last two runs must agree).",
       input: schema({
         caseId: { type: "string" },
         allowCommand: { type: "boolean" },
@@ -209,11 +210,12 @@ export async function registerTruth(ctx, options = {}) {
     },
     {
       name: "review",
-      description: "Record one independent review bound to the current claim. Reviewer subagents only; the reviewer identity comes from the agent, not from input.",
+      description: "Record one independent review bound to the claim version you read: pass claimDigest from truth_show to pin it (a changed claim is rejected as stale). Reviewer subagents only; the reviewer identity comes from the agent, not from input.",
       input: schema({
         caseId: { type: "string" },
         verdict: { type: "string", enum: ["support", "challenge"] },
         note: { type: "string" },
+        claimDigest: { type: "string" },
       }, ["caseId", "verdict", "note"]),
       execute: async (input, context) => {
         const reviewer = context?.agent
@@ -221,17 +223,21 @@ export async function registerTruth(ctx, options = {}) {
         if (reviewer !== REVIEWER_AGENT) throw new Error("only independent reviewer subagents may record peer review; got " + reviewer)
         const store = storeFor(await directoryFor(context))
         const loaded = await store.append(input.caseId, "opencode:review", (entries) =>
-          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID }, nowIso()))
+          addReview(entries, { verdict: input.verdict, note: input.note, reviewer, session: context?.sessionID, ...(input.claimDigest ? { claimDigest: input.claimDigest } : {}) }, nowIso()))
         const projection = project(loaded.entries)
-        return reply(renderCase(loaded, projection, derive(projection, { chainState: loaded.chain.state })))
+        const recorded = [...loaded.entries].reverse().find((entry) => entry.kind === "review")
+        return reply(renderPacket(loaded, projection, "review recorded: " + recorded.id + " (the packet stays blind: no status, no other reviews)"))
       },
     },
     {
       name: "show",
-      description: "Show a case: derived status, missing reasons, claim, checks, observations, reviews and commands.",
+      description: "Show a case: derived status, missing reasons, claim, checks, observations, reviews and commands. For truth-reviewer it returns the blind packet instead (claim, checks, observations only).",
       input: schema({ caseId: { type: "string" } }, ["caseId"]),
       execute: async (input, context) => {
         const { loaded, projection, result } = await describe(input.caseId, await directoryFor(context))
+        if (context?.agent === REVIEWER_AGENT) {
+          return reply(renderPacket(loaded, projection, "record a review: truth_review {caseId, verdict: support|challenge, note: <what you checked>, claimDigest: <from this packet>}"))
+        }
         return reply(renderCase(loaded, projection, result))
       },
     },
@@ -296,7 +302,7 @@ export async function registerTruth(ctx, options = {}) {
 
   await ctx.agent.transform((editor) => {
     editor.update(REVIEWER_AGENT, (agent) => {
-      agent.description = "Independent reviewer for truth cases: reads a case, checks its evidence and records one review bound to the current claim."
+      agent.description = "Independent reviewer for truth cases: reads a case, checks its evidence and records one review bound to the current claim. Read-only: cannot run checks, edit files, or use a shell."
       agent.mode = "subagent"
       agent.hidden = true
       agent.system = REVIEWER_PROMPT

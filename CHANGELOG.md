@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.1] - 2026-12-10
+
+### Changed
+
+- `truth_show` for the `truth-reviewer` agent now returns the blind packet (claim,
+  checks, observations only); `truth_review` returns the blind packet with the
+  recorded review id instead of the full case.
+- `truth_review` accepts an optional `claimDigest` pinning the review to the
+  version read; a stale digest is rejected.
+- Investigation and reviewer prompts and tool descriptions tightened to the
+  current semantics (consent first, stricter replication, no shell workarounds).
+
+### Removed
+
+- Capability guards for contract-guaranteed V2 APIs and the adapter's redundant
+  cleanup disposal (the platform disposes registrations on unload).
+
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

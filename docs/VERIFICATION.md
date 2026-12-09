@@ -4,7 +4,7 @@ What has been run against the real engine, and what it proves.
 
 ## Local suite
 
-`node --test test/*.test.js` · 71 tests · core, executor, store (including concurrent
+`node --test test/*.test.js` · 74 tests · core, executor, store (including concurrent
 appends and the git anchor), CLI, property invariants, red team, architecture guards.
 
 ## Runtime acceptance
@@ -110,6 +110,20 @@ OpenCode v2.5.0 standalone, isolated config, local plugin, 2026-12-09:
   auto-rejecting`; the marker file was never created and no observation was
   appended. (One initial attempt hit a transient model-unavailable error before any
   tool ran and was retried.)
+
+## Blind-reviewer acceptance (0.6.1 refinement)
+
+OpenCode v2.5.0 standalone, isolated config, local plugin, 2026-12-10:
+
+- Case `case-20261209-365a67` reached `VERIFIED`; the reviewer session record shows
+  tool calls only to `truth_show`, `read`, and `truth_review`, its `truth_show`
+  returned the blind packet, and no status line or reviews section appears anywhere
+  in that session. Its review was pinned with the packet's `claimDigest`.
+  Raw ledger:
+  [`acceptance/case-20261209-365a67.jsonl`](acceptance/case-20261209-365a67.jsonl).
+- Command prompt probe on `case-20261209-636b3b` again failed closed
+  (`permission requested: truth_execute …; auto-rejecting`, marker absent, zero
+  observations).
 
 ## Found during acceptance
 
